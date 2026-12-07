@@ -1347,7 +1347,11 @@ function drawDualWaveTarget() {
   context.fill();
   context.font = "8px monospace";
   context.textAlign = "center";
-  context.fillText("DUAL WAVE TARGET", dualWaveTarget.x, dualWaveTarget.y - dualWaveTarget.radius - 9);
+  context.fillText(
+    isAligned ? "TARGET ACTIVATED" : "DUAL WAVE TARGET",
+    dualWaveTarget.x,
+    dualWaveTarget.y - dualWaveTarget.radius - 9
+  );
   context.restore();
 }
 
