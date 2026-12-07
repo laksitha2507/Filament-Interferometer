@@ -33,7 +33,7 @@
           Learn to guide interference waves and bring delicate filaments into harmony.
         </p>
 
-        <button class="start-button" id="start-button" type="button" aria-controls="welcome-panel arena-screen" aria-expanded="false">
+        <button class="start-button" id="start-button" type="button" aria-controls="welcome-panel level-select-screen arena-screen" aria-expanded="false">
           <span>START GAME</span>
           <span class="button-arrow" aria-hidden="true">↗</span>
         </button>
@@ -76,12 +76,37 @@
       </div>
     </section>
 
-    <section class="arena-screen" id="arena-screen" aria-label="Level 1 game arena" hidden>
+    <section class="level-select-screen" id="level-select-screen" aria-labelledby="level-select-title" hidden>
+      <div class="level-select-heading">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> RESEARCH PROGRAM <span class="eyebrow-dot" aria-hidden="true">/</span> SELECT EXPERIMENT</p>
+          <h2 id="level-select-title">CHOOSE YOUR LEVEL</h2>
+          <p class="arena-intro">Complete Level 1 to unlock the multi-node challenge.</p>
+        </div>
+        <button class="back-button" id="level-select-back-button" type="button">
+          <span aria-hidden="true">←</span> MAIN MENU
+        </button>
+      </div>
+      <div class="level-options">
+        <button class="level-option" id="level-1-button" type="button">
+          <span class="level-option-label">LEVEL 01</span>
+          <strong>INTERFERENCE ARENA</strong>
+          <span class="level-option-status">AVAILABLE</span>
+        </button>
+        <button class="level-option is-locked" id="level-2-button" type="button" disabled>
+          <span class="level-option-label">LEVEL 02</span>
+          <strong>MULTI-NODE CHALLENGE</strong>
+          <span class="level-option-status" id="level-2-status">LOCKED · COMPLETE LEVEL 1</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="arena-screen" id="arena-screen" aria-label="Game arena" hidden>
       <div class="arena-heading">
         <div>
-          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> EXPERIMENT 01 <span class="eyebrow-dot" aria-hidden="true">/</span> ACTIVE</p>
-          <h2>INTERFERENCE ARENA</h2>
-          <p class="arena-intro">Welcome, Operator. Use the arrow keys to align your splitter with the point where the cyan and purple waves meet.</p>
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> EXPERIMENT <span id="experiment-number">01</span> <span class="eyebrow-dot" aria-hidden="true">/</span> ACTIVE</p>
+          <h2 id="arena-title">INTERFERENCE ARENA</h2>
+          <p class="arena-intro" id="arena-intro">Guide the wave route with the arrow keys. Set phase to 180°, then reach each glowing node within 6 seconds to activate it for +50 points.</p>
         </div>
         <button class="back-button" id="back-button" type="button">
           <span aria-hidden="true">←</span> BACK TO MENU
@@ -91,7 +116,7 @@
       <div class="game-hud" aria-label="Game status">
         <div class="hud-card">
           <span class="hud-label">LEVEL</span>
-          <span class="hud-value">01 <span class="hud-caption">/ 01</span></span>
+          <span class="hud-value"><span id="level-number">01</span> <span class="hud-caption">/ 02</span></span>
         </div>
         <div class="hud-card">
           <span class="hud-label">SCORE</span>
@@ -115,6 +140,12 @@
             </span>
           </div>
           <span class="interference-value" id="interference-value" aria-live="polite">STANDBY</span>
+          <div class="node-progress">
+            <span class="node-progress-value" id="node-progress-value" aria-live="polite">NODES 0/3</span>
+            <div class="node-progress-track" id="node-progress-meter" role="progressbar" aria-label="Activated interference nodes" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0">
+              <span id="node-progress-fill"></span>
+            </div>
+          </div>
         </div>
         <div class="hud-card energy-card">
           <div class="energy-heading">
@@ -139,7 +170,19 @@
           <kbd>↑</kbd>
           <span><kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd></span>
         </span>
-        <span class="arena-hint"><span class="legend-dot cyan-dot"></span> <span id="interception-message" aria-live="polite">ALIGN AT WAVE MEETING POINT TO SCORE</span></span>
+        <span class="arena-hint"><span class="legend-dot cyan-dot"></span> <span id="interception-message" aria-live="polite">ALIGN AT MEETING POINT OR REACH CHARGED NODES</span></span>
+      </div>
+
+      <div class="level-complete-overlay" id="level-complete-overlay" hidden>
+        <section class="level-complete-card" role="dialog" aria-modal="true" aria-labelledby="level-complete-title">
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> EXPERIMENT COMPLETE</p>
+          <h2 id="level-complete-title">LEVEL 1 COMPLETE</h2>
+          <p class="level-complete-message" id="level-complete-message">All interference nodes are online. Level 2 is now unlocked.</p>
+          <button class="start-button" id="continue-level-button" type="button">
+            <span>CONTINUE TO LEVEL 2</span>
+            <span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+        </section>
       </div>
     </section>
 

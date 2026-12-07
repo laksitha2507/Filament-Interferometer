@@ -498,9 +498,135 @@ h1 span {
   display: none;
 }
 
+.level-select-screen[hidden] {
+  display: none;
+}
+
+.level-select-screen {
+  flex: 1;
+  padding: clamp(38px, 7vh, 68px) 0;
+}
+
+.level-select-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 30px;
+}
+
+.level-select-heading h2 {
+  margin: 0;
+  color: #efefff;
+  font-size: clamp(24px, 3.2vw, 36px);
+  letter-spacing: -0.045em;
+}
+
+.level-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.level-option {
+  display: flex;
+  min-height: 150px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 22px;
+  border: 1px solid rgba(102, 244, 241, 0.32);
+  background: linear-gradient(135deg, rgba(22, 70, 83, 0.22), rgba(31, 24, 52, 0.55));
+  color: #f0efff;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.level-option:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--cyan);
+  box-shadow: 0 0 24px rgba(102, 244, 241, 0.13);
+}
+
+.level-option:focus-visible {
+  outline: 2px solid #e8ffff;
+  outline-offset: 3px;
+}
+
+.level-option strong {
+  font-size: clamp(16px, 2vw, 22px);
+  letter-spacing: -0.03em;
+}
+
+.level-option-label,
+.level-option-status {
+  color: var(--cyan);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.level-option-status {
+  color: #a4a7bc;
+  font-size: 8px;
+}
+
+.level-option.is-locked,
+.level-option:disabled {
+  border-color: rgba(165, 165, 208, 0.14);
+  background: rgba(11, 13, 25, 0.55);
+  color: #777a92;
+  cursor: not-allowed;
+  opacity: 0.68;
+}
+
 .arena-screen {
+  position: relative;
   flex: 1;
   padding: clamp(30px, 5vh, 52px) 0 30px;
+}
+
+.level-complete-overlay[hidden] {
+  display: none;
+}
+
+.level-complete-overlay {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(8, 9, 18, 0.76);
+  backdrop-filter: blur(4px);
+}
+
+.level-complete-card {
+  width: min(100%, 460px);
+  padding: clamp(23px, 5vw, 38px);
+  border: 1px solid rgba(102, 244, 241, 0.42);
+  background: linear-gradient(135deg, rgba(18, 27, 40, 0.98), rgba(21, 15, 36, 0.98));
+  box-shadow: 0 0 40px rgba(102, 244, 241, 0.12), 0 25px 80px rgba(0, 0, 0, 0.55);
+}
+
+.level-complete-card .eyebrow {
+  margin-bottom: 14px;
+}
+
+.level-complete-card h2 {
+  margin: 0;
+  color: #f0efff;
+  font-size: clamp(24px, 4vw, 32px);
+  letter-spacing: -0.04em;
+}
+
+.level-complete-message {
+  margin: 14px 0 24px;
+  color: #a3a5bb;
+  font-size: 13px;
+  line-height: 1.7;
 }
 
 .arena-heading {
@@ -663,6 +789,36 @@ h1 span {
   letter-spacing: 0.1em;
 }
 
+.node-progress {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.node-progress-value {
+  flex: 0 0 auto;
+  color: #85879e;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.06em;
+}
+
+.node-progress-track {
+  height: 4px;
+  flex: 1;
+  overflow: hidden;
+  background: rgba(165, 165, 208, 0.12);
+}
+
+.node-progress-track > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #51dce3, #a9ffff);
+  box-shadow: 0 0 8px rgba(102, 244, 241, 0.65);
+  transition: width 180ms ease;
+}
+
 .interference-card.is-active .interference-value {
   color: var(--violet);
 }
@@ -793,6 +949,11 @@ kbd {
   text-shadow: 0 0 8px rgba(102, 244, 241, 0.45);
 }
 
+.arena-hint.node-success {
+  color: var(--violet);
+  text-shadow: 0 0 8px rgba(173, 122, 255, 0.5);
+}
+
 .arena-hint.anode-warning {
   color: #ff654a;
   text-shadow: 0 0 9px rgba(255, 75, 52, 0.55);
@@ -878,6 +1039,10 @@ kbd {
     padding: 55px 0 42px;
   }
 
+  .level-options {
+    grid-template-columns: 1fr;
+  }
+
   .visual-panel {
     width: min(100%, 490px);
     justify-self: center;
@@ -937,6 +1102,11 @@ kbd {
   }
 
   .arena-heading {
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .level-select-heading {
     flex-direction: column;
     gap: 15px;
   }

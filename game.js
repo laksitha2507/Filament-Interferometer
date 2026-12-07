@@ -1,7 +1,20 @@
 const startButton = document.getElementById("start-button");
 const welcomePanel = document.getElementById("welcome-panel");
+const levelSelectScreen = document.getElementById("level-select-screen");
+const levelSelectBackButton = document.getElementById("level-select-back-button");
+const level1Button = document.getElementById("level-1-button");
+const level2Button = document.getElementById("level-2-button");
+const level2Status = document.getElementById("level-2-status");
 const arenaScreen = document.getElementById("arena-screen");
 const backButton = document.getElementById("back-button");
+const levelCompleteOverlay = document.getElementById("level-complete-overlay");
+const levelCompleteTitle = document.getElementById("level-complete-title");
+const levelCompleteMessage = document.getElementById("level-complete-message");
+const continueLevelButton = document.getElementById("continue-level-button");
+const levelNumberValue = document.getElementById("level-number");
+const experimentNumber = document.getElementById("experiment-number");
+const arenaTitle = document.getElementById("arena-title");
+const arenaIntro = document.getElementById("arena-intro");
 const canvas = document.getElementById("game-canvas");
 const canvasFrame = canvas.parentElement;
 const context = canvas.getContext("2d");
@@ -10,6 +23,9 @@ const energyValue = document.getElementById("energy-value");
 const energyMeter = document.getElementById("energy-meter");
 const energyFill = document.getElementById("energy-fill");
 const interceptionMessage = document.getElementById("interception-message");
+const nodeProgressValue = document.getElementById("node-progress-value");
+const nodeProgressMeter = document.getElementById("node-progress-meter");
+const nodeProgressFill = document.getElementById("node-progress-fill");
 const temperatureCard = document.getElementById("temperature-card");
 const temperatureValue = document.getElementById("temperature-value");
 const temperatureMeter = document.getElementById("temperature-meter");
@@ -28,6 +44,24 @@ const wavePairs = [];
 const interceptionEffects = [];
 const player = { x: 235, y: canvas.height / 2, size: 15 };
 const filament = { x: canvas.width / 2, y: canvas.height / 2 };
+const levelNodePositions = {
+  1: [
+    { x: 280, y: 250, radius: 17 },
+    { x: 325, y: 285, radius: 17 },
+    { x: 380, y: 260, radius: 17 }
+  ],
+  2: [
+    { x: 300, y: 210, radius: 22 },
+    { x: 355, y: 330, radius: 22 },
+    { x: 410, y: 235, radius: 22 }
+  ]
+};
+const interferenceNodes = levelNodePositions[1].map((position, index) => ({
+  ...position,
+  id: index + 1,
+  readyUntil: 0,
+  activated: false
+}));
 const anodes = [
   {
     x: 700,
@@ -58,14 +92,20 @@ const ANODE_WARNING_TEMP = 75;
 const ANODE_OVERHEAT_TEMP = 90;
 const PHASE_STEP_DEGREES = 30;
 const DESTRUCTIVE_PHASE_DEGREES = 180;
+const NODE_READY_DURATION = 6;
+const NODE_SCORE = 50;
 let score = 0;
 let energy = 100;
+let currentLevel = 1;
+let level2Unlocked = false;
+let levelCompleted = false;
 let phaseDegrees = 0;
 let elapsedTime = 0;
 let lastWaveTime = -2.2;
 let previousFrameTime = 0;
 let animationFrameId = null;
 let messageUntil = 0;
+let nodeMessageUntil = 0;
 let phaseFeedbackUntil = 0;
 let screenFeedbackUntil = 0;
 let interferenceOutcome = "STANDBY";
@@ -76,21 +116,60 @@ startButton.addEventListener("click", () => {
   startButton.setAttribute("aria-expanded", "true");
   document.querySelector(".hero").hidden = true;
   document.querySelector(".footer").hidden = true;
-  arenaScreen.hidden = false;
-  startArena();
+  levelSelectScreen.hidden = false;
+  updateLevelSelection();
+  level1Button.focus();
 });
 
-backButton.addEventListener("click", () => {
-  stopArena();
-  arenaScreen.hidden = true;
+levelSelectBackButton.addEventListener("click", () => {
+  levelSelectScreen.hidden = true;
   document.querySelector(".hero").hidden = false;
   document.querySelector(".footer").hidden = false;
   startButton.setAttribute("aria-expanded", "false");
   startButton.focus();
 });
 
+level1Button.addEventListener("click", () => {
+  levelSelectScreen.hidden = true;
+  arenaScreen.hidden = false;
+  startArena(1, true);
+});
+
+level2Button.addEventListener("click", () => {
+  if (!level2Unlocked) {
+    return;
+  }
+
+  levelSelectScreen.hidden = true;
+  arenaScreen.hidden = false;
+  startArena(2, true);
+});
+
+backButton.addEventListener("click", () => {
+  stopArena();
+  arenaScreen.hidden = true;
+  levelSelectScreen.hidden = false;
+  updateLevelSelection();
+  level1Button.focus();
+});
+
+continueLevelButton.addEventListener("click", () => {
+  if (currentLevel === 1 && level2Unlocked) {
+    stopArena();
+    levelCompleteOverlay.hidden = true;
+    startArena(2, false);
+  } else if (currentLevel === 2 && levelCompleted) {
+    stopArena();
+    levelCompleteOverlay.hidden = true;
+    arenaScreen.hidden = true;
+    levelSelectScreen.hidden = false;
+    updateLevelSelection();
+    level1Button.focus();
+  }
+});
+
 window.addEventListener("keydown", (event) => {
-  if (arenaScreen.hidden) {
+  if (arenaScreen.hidden || levelCompleted) {
     return;
   }
 
@@ -117,38 +196,99 @@ window.addEventListener("blur", () => {
   keysPressed.clear();
 });
 
-function startArena() {
-  score = 0;
-  energy = 100;
-  phaseDegrees = 0;
-  elapsedTime = 0;
-  lastWaveTime = -2.2;
+function startArena(levelNumber, resetRun) {
+  currentLevel = levelNumber;
+  levelCompleted = false;
+  levelCompleteOverlay.hidden = true;
+
+  if (resetRun) {
+    score = 0;
+    energy = 100;
+    phaseDegrees = 0;
+    elapsedTime = 0;
+    anodes.forEach((anode) => {
+      anode.temperature = 35 + ((Math.sin(anode.phase) + 1) / 2) * 65;
+      anode.overheated = false;
+      anode.coolingTimer = 0;
+      anode.damageApplied = false;
+    });
+  }
+
+  lastWaveTime = elapsedTime - 2.2;
   previousFrameTime = 0;
   player.x = 235;
   player.y = canvas.height / 2;
   wavePairs.length = 0;
   interceptionEffects.length = 0;
+  interferenceNodes.forEach((node, index) => {
+    const position = levelNodePositions[levelNumber][index];
+    node.x = position.x;
+    node.y = position.y;
+    node.radius = position.radius;
+    node.readyUntil = 0;
+    node.activated = false;
+  });
   messageUntil = 0;
+  nodeMessageUntil = 0;
   phaseFeedbackUntil = 0;
   screenFeedbackUntil = 0;
   canvasFrame.classList.remove("is-interference-hit");
   interferenceOutcome = "STANDBY";
   interferenceOutcomeUntil = 0;
-  interceptionMessage.textContent = "ALIGN AT WAVE MEETING POINT TO SCORE";
-  interceptionMessage.parentElement.classList.remove("wave-success", "anode-warning");
+  experimentNumber.textContent = String(levelNumber).padStart(2, "0");
+  levelNumberValue.textContent = String(levelNumber).padStart(2, "0");
+  arenaScreen.setAttribute("aria-label", `Level ${levelNumber} game arena`);
+  canvas.setAttribute(
+    "aria-label",
+    `Level ${levelNumber} laboratory arena. Use arrow keys to move and A or D to adjust wave phase.`
+  );
+  if (levelNumber === 1) {
+    arenaTitle.textContent = "INTERFERENCE ARENA";
+    arenaIntro.textContent = "Guide the wave route with the arrow keys. Set phase to 180°, then reach each glowing node within 6 seconds to activate it for +50 points.";
+  } else {
+    arenaTitle.textContent = "MULTI-NODE CHALLENGE";
+    arenaIntro.textContent = "Waves follow the splitter when they spawn. Use arrows to aim through each node, set phase to 180°, then reach the charged node within 6 seconds for +50 points.";
+  }
+  interceptionMessage.textContent = "ALIGN AT MEETING POINT OR REACH CHARGED NODES";
+  interceptionMessage.parentElement.classList.remove("wave-success", "anode-warning", "node-success");
   interferenceValue.textContent = "STANDBY";
   updatePhaseHud();
   interferenceCard.classList.remove("is-active", "is-success", "is-missed");
-  anodes.forEach((anode) => {
-    anode.temperature = 35 + ((Math.sin(anode.phase) + 1) / 2) * 65;
-    anode.overheated = false;
-    anode.coolingTimer = 0;
-    anode.damageApplied = false;
-  });
   keysPressed.clear();
   updateHud();
+  updateNodeProgressHud();
   updateTemperatureHud();
   animationFrameId = requestAnimationFrame(animate);
+}
+
+function updateLevelSelection() {
+  level2Button.disabled = !level2Unlocked;
+  level2Button.classList.toggle("is-locked", !level2Unlocked);
+  level2Status.textContent = level2Unlocked ? "UNLOCKED · PLAY" : "LOCKED · COMPLETE LEVEL 1";
+}
+
+function completeCurrentLevel() {
+  if (levelCompleted) {
+    return;
+  }
+
+  levelCompleted = true;
+  keysPressed.clear();
+  levelCompleteOverlay.hidden = false;
+
+  if (currentLevel === 1) {
+    level2Unlocked = true;
+    levelCompleteTitle.textContent = "LEVEL 1 COMPLETE";
+    levelCompleteMessage.textContent = `All three nodes are online. Score: ${String(score).padStart(4, "0")}. Level 2 is unlocked.`;
+    continueLevelButton.querySelector("span").textContent = "CONTINUE TO LEVEL 2";
+    updateLevelSelection();
+  } else {
+    levelCompleteTitle.textContent = "LEVEL 2 COMPLETE";
+    levelCompleteMessage.textContent = `All three nodes are online. Final score: ${String(score).padStart(4, "0")}.`;
+    continueLevelButton.querySelector("span").textContent = "RETURN TO LEVEL SELECT";
+  }
+
+  continueLevelButton.focus();
 }
 
 function stopArena() {
@@ -189,10 +329,18 @@ function animate(timestamp) {
   elapsedTime += deltaTime;
 
   updatePhaseHud();
+  if (levelCompleted) {
+    updateInterceptionEffects(deltaTime);
+    drawArena();
+    animationFrameId = requestAnimationFrame(animate);
+    return;
+  }
+
   updateAnodes(deltaTime);
   const movement = movePlayer(deltaTime);
   updateAnodeContact();
   updateWavePairs(deltaTime, movement);
+  updateInterferenceNodes();
   updateInterceptionEffects(deltaTime);
   updateInterceptionMessage();
   updateInterferenceHud();
@@ -335,6 +483,7 @@ function updateWavePairs(deltaTime, movement) {
     pair.traveled = Math.min(pair.meetingDistance, pair.traveled + pair.speed * deltaTime);
     updateWavePosition(pair.cyan, pair.traveled);
     updateWavePosition(pair.purple, pair.traveled);
+    updateNodesFromWaves(pair);
 
     if (pair.traveled >= pair.meetingDistance && !pair.interferenceResolved) {
       pair.interferenceResolved = true;
@@ -347,6 +496,60 @@ function updateWavePairs(deltaTime, movement) {
       }
     }
   }
+}
+
+function updateNodesFromWaves(pair) {
+  if (!isDestructivePhase()) {
+    return;
+  }
+
+  interferenceNodes.forEach((node) => {
+    if (node.activated || pair.nodesPassed.has(node.id)) {
+      return;
+    }
+
+    const cyanDistance = Math.hypot(pair.cyan.x - node.x, pair.cyan.y - node.y);
+    const purpleDistance = Math.hypot(pair.purple.x - node.x, pair.purple.y - node.y);
+    if (cyanDistance <= node.radius + 8 || purpleDistance <= node.radius + 8) {
+      pair.nodesPassed.add(node.id);
+      node.readyUntil = elapsedTime + NODE_READY_DURATION;
+    }
+  });
+}
+
+function updateInterferenceNodes() {
+  interferenceNodes.forEach((node) => {
+    if (node.activated || elapsedTime >= node.readyUntil) {
+      return;
+    }
+
+    const distance = Math.hypot(player.x - node.x, player.y - node.y);
+    if (distance <= node.radius + player.size) {
+      activateInterferenceNode(node);
+    }
+  });
+}
+
+function activateInterferenceNode(node) {
+  if (node.activated || elapsedTime >= node.readyUntil || !isDestructivePhase()) {
+    return;
+  }
+
+  node.activated = true;
+  score += NODE_SCORE;
+  nodeMessageUntil = elapsedTime + 1.5;
+  updateHud();
+  updateNodeProgressHud();
+  if (interferenceNodes.every((interferenceNode) => interferenceNode.activated)) {
+    completeCurrentLevel();
+  }
+}
+
+function updateNodeProgressHud() {
+  const activatedCount = interferenceNodes.filter((node) => node.activated).length;
+  nodeProgressValue.textContent = `NODES ${activatedCount}/${interferenceNodes.length}`;
+  nodeProgressMeter.setAttribute("aria-valuenow", String(activatedCount));
+  nodeProgressFill.style.width = `${(activatedCount / interferenceNodes.length) * 100}%`;
 }
 
 function awardDestructiveInterference(pair) {
@@ -390,6 +593,7 @@ function spawnInterferencePair() {
     meetingDistance: distance / 2,
     traveled: 0,
     speed: 180,
+    nodesPassed: new Set(),
     interferenceResolved: false
   });
 }
@@ -479,15 +683,18 @@ function updateInterceptionMessage() {
   });
   const messageContainer = interceptionMessage.parentElement;
 
-  messageContainer.classList.remove("wave-success", "anode-warning");
+  messageContainer.classList.remove("wave-success", "anode-warning", "node-success");
   if (nearHotAnode) {
     interceptionMessage.textContent = "WARNING: HOT ANODE NEARBY";
     messageContainer.classList.add("anode-warning");
   } else if (elapsedTime < messageUntil) {
     interceptionMessage.textContent = "DESTRUCTIVE INTERFERENCE +100";
     messageContainer.classList.add("wave-success");
+  } else if (elapsedTime < nodeMessageUntil) {
+    interceptionMessage.textContent = "NODE ACTIVATED +50";
+    messageContainer.classList.add("node-success");
   } else {
-    interceptionMessage.textContent = "ALIGN AT WAVE MEETING POINT TO SCORE";
+    interceptionMessage.textContent = "ALIGN AT MEETING POINT OR REACH CHARGED NODES";
   }
 }
 
@@ -527,6 +734,7 @@ function drawArena() {
 
   drawGrid();
   drawWavePairs();
+  drawInterferenceNodes();
   drawAnodes();
   drawFilament();
   drawEnergyBeam();
@@ -591,6 +799,57 @@ function drawWavePairs() {
       context.stroke();
     }
 
+    context.restore();
+  });
+}
+
+function drawInterferenceNodes() {
+  interferenceNodes.forEach((node) => {
+    const isReady = !node.activated && elapsedTime < node.readyUntil;
+    const pulse = 0.5 + Math.sin(elapsedTime * 8 + node.id) * 0.5;
+    const color = node.activated || isReady ? "#66f4f1" : "#ad7aff";
+
+    context.save();
+    context.beginPath();
+    context.arc(node.x, node.y, node.radius + (isReady ? pulse * 4 : 0), 0, Math.PI * 2);
+    context.setLineDash(node.activated || isReady ? [] : [4, 5]);
+    context.strokeStyle = node.activated
+      ? "rgba(102, 244, 241, 0.95)"
+      : isReady
+        ? `rgba(102, 244, 241, ${0.65 + pulse * 0.35})`
+        : "rgba(173, 122, 255, 0.55)";
+    context.fillStyle = node.activated
+      ? "rgba(102, 244, 241, 0.18)"
+      : isReady
+        ? `rgba(102, 244, 241, ${0.08 + pulse * 0.1})`
+        : "rgba(173, 122, 255, 0.06)";
+    context.lineWidth = node.activated || isReady ? 2.5 : 1.5;
+    context.shadowBlur = node.activated || isReady ? 18 + pulse * 8 : 7;
+    context.shadowColor = color;
+    context.fill();
+    context.stroke();
+    context.setLineDash([]);
+
+    context.fillStyle = color;
+    context.font = "9px monospace";
+    context.textAlign = "center";
+    context.fillText(
+      node.activated ? "ONLINE" : isReady ? "CHARGED" : `NODE 0${node.id}`,
+      node.x,
+      node.y - node.radius - 8
+    );
+
+    context.beginPath();
+    if (node.activated) {
+      context.moveTo(node.x - 5, node.y);
+      context.lineTo(node.x - 1, node.y + 4);
+      context.lineTo(node.x + 6, node.y - 5);
+    } else {
+      context.arc(node.x, node.y, isReady ? 4 + pulse * 2 : 3, 0, Math.PI * 2);
+    }
+    context.strokeStyle = color;
+    context.lineWidth = 2;
+    context.stroke();
     context.restore();
   });
 }
