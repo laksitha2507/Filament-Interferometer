@@ -56,6 +56,7 @@ const interceptionEffects = [];
 const player = { x: 235, y: canvas.height / 2, size: 15 };
 const filament = { x: canvas.width / 2, y: canvas.height / 2 };
 const energyStation = { x: 560, y: canvas.height / 2, radius: 22, readyAt: 0 };
+const coolingStation = { x: 560, y: 440, radius: 24, occupied: false };
 const levelNodePositions = {
   1: [
     { x: 280, y: 250, radius: 17 },
@@ -113,6 +114,8 @@ const LOW_ENERGY_THRESHOLD = 20;
 const TEMPERATURE_TARGET_MIN = 60;
 const TEMPERATURE_TARGET_MAX = 70;
 const TEMPERATURE_HOLD_DURATION = 10;
+const MIN_CHAMBER_TEMPERATURE = 0;
+const COOLING_RATE = 6;
 const ENERGY_STATION_RECHARGE = 25;
 const ENERGY_STATION_COOLDOWN = 8;
 const ENERGY_RECHARGE_MESSAGE_DURATION = 1.5;
@@ -129,6 +132,7 @@ let level3Unlocked = localStorage.getItem(LEVEL3_UNLOCK_KEY) === "true";
 let levelCompleted = false;
 let controlledTemperature = 55;
 let temperatureInRangeTime = 0;
+let coolingMessageUntil = 0;
 let phaseDegrees = 0;
 let elapsedTime = 0;
 let lastWaveTime = -2.2;
@@ -272,6 +276,8 @@ function startArena(levelNumber, resetRun) {
       anode.damageApplied = false;
     });
   }
+  coolingStation.occupied = false;
+  coolingMessageUntil = 0;
 
   if (levelNumber === 3) {
     controlledTemperature = 55;
@@ -328,7 +334,7 @@ function startArena(levelNumber, resetRun) {
     controlInstructions.textContent = "ARROWS MOVE • A -30° / D +30° • TARGET 180°";
   } else {
     arenaTitle.textContent = "TEMPERATURE CONTROL CHALLENGE";
-    arenaIntro.textContent = "Use Q/E to adjust the temperature. Keep it between 60-70°C for 10 seconds.";
+    arenaIntro.textContent = "Use Q/E to adjust the temperature. Keep it between 60-70°C for 10 seconds; step onto the cooling station to cool it.";
     controlInstructions.textContent = "ARROWS MOVE • A -30° / D +30° • Q COOL / E HEAT";
   }
   nodeProgress.hidden = levelNumber === 3;
@@ -429,6 +435,31 @@ function adjustControlledTemperature(change) {
   updateTemperatureHud();
 }
 
+function updateCoolingStation(deltaTime) {
+  if (currentLevel !== 3) {
+    coolingStation.occupied = false;
+    return;
+  }
+
+  const distance = Math.hypot(player.x - coolingStation.x, player.y - coolingStation.y);
+  const isOccupied = distance <= coolingStation.radius + player.size;
+  if (isOccupied && !coolingStation.occupied) {
+    coolingMessageUntil = elapsedTime + 1.5;
+  }
+  coolingStation.occupied = isOccupied;
+
+  if (isOccupied) {
+    controlledTemperature = Math.max(
+      MIN_CHAMBER_TEMPERATURE,
+      controlledTemperature - COOLING_RATE * deltaTime
+    );
+    anodes.forEach((anode) => {
+      anode.temperature = controlledTemperature;
+    });
+    updateTemperatureHud();
+  }
+}
+
 function isDestructivePhase() {
   return phaseDegrees === DESTRUCTIVE_PHASE_DEGREES;
 }
@@ -454,8 +485,15 @@ function animate(timestamp) {
     return;
   }
 
-  updateAnodes(deltaTime);
-  const movement = movePlayer(deltaTime);
+  let movement;
+  if (currentLevel === 3) {
+    movement = movePlayer(deltaTime);
+    updateCoolingStation(deltaTime);
+    updateAnodes(deltaTime);
+  } else {
+    updateAnodes(deltaTime);
+    movement = movePlayer(deltaTime);
+  }
   updateAnodeContact();
   updateWavePairs(deltaTime, movement);
   updateInterferenceNodes();
@@ -879,11 +917,18 @@ function updateInterceptionMessage() {
     "wave-success",
     "anode-warning",
     "node-success",
-    "energy-recharge"
+    "energy-recharge",
+    "cooling-active"
   );
   if (nearHotAnode) {
     interceptionMessage.textContent = "WARNING: HOT ANODE NEARBY";
     messageContainer.classList.add("anode-warning");
+  } else if (
+    currentLevel === 3 &&
+    (coolingStation.occupied || elapsedTime < coolingMessageUntil)
+  ) {
+    interceptionMessage.textContent = "Cooling Activated!";
+    messageContainer.classList.add("cooling-active");
   } else if (elapsedTime < energyRechargeMessageUntil) {
     interceptionMessage.textContent = "Energy Recharged!";
     messageContainer.classList.add("energy-recharge");
@@ -942,6 +987,7 @@ function drawArena() {
   drawWavePairs();
   drawInterferenceNodes();
   drawEnergyStation();
+  drawCoolingStation();
   drawAnodes();
   drawFilament();
   drawEnergyBeam();
@@ -989,6 +1035,42 @@ function drawEnergyStation() {
     energyStation.x,
     energyStation.y + energyStation.radius + 14
   );
+  context.restore();
+}
+
+function drawCoolingStation() {
+  if (currentLevel !== 3) {
+    return;
+  }
+
+  const pulse = 0.5 + Math.sin(elapsedTime * 5) * 0.5;
+  const color = "#66f4f1";
+  const radius = coolingStation.radius + (coolingStation.occupied ? pulse * 5 : 0);
+
+  context.save();
+  context.beginPath();
+  context.arc(coolingStation.x, coolingStation.y, radius, 0, Math.PI * 2);
+  context.fillStyle = `rgba(102, 244, 241, ${coolingStation.occupied ? 0.2 : 0.08})`;
+  context.strokeStyle = `rgba(102, 244, 241, ${0.5 + pulse * 0.5})`;
+  context.lineWidth = 2;
+  context.shadowBlur = coolingStation.occupied ? 20 : 10;
+  context.shadowColor = color;
+  context.fill();
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(coolingStation.x - 8, coolingStation.y);
+  context.lineTo(coolingStation.x + 8, coolingStation.y);
+  context.moveTo(coolingStation.x, coolingStation.y - 8);
+  context.lineTo(coolingStation.x, coolingStation.y + 8);
+  context.strokeStyle = color;
+  context.lineWidth = 2;
+  context.stroke();
+
+  context.fillStyle = color;
+  context.font = "8px monospace";
+  context.textAlign = "center";
+  context.fillText("COOLING STATION", coolingStation.x, coolingStation.y + coolingStation.radius + 14);
   context.restore();
 }
 

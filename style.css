@@ -1029,6 +1029,11 @@ kbd {
   text-shadow: 0 0 8px rgba(102, 244, 241, 0.45);
 }
 
+.arena-hint.cooling-active {
+  color: var(--cyan);
+  text-shadow: 0 0 9px rgba(102, 244, 241, 0.65);
+}
+
 .arena-hint.anode-warning {
   color: #ff654a;
   text-shadow: 0 0 9px rgba(255, 75, 52, 0.55);
