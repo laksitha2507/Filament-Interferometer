@@ -3,16 +3,83 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>G1583: Filament Interferometer</title>
+  <meta name="theme-color" content="#080912">
+  <meta name="description" content="Enter the lab and learn to control interference waves in Filament Interferometer.">
+  <title>Filament Interferometer — Research Terminal</title>
   <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
 </head>
 <body>
-  <main class="laboratory">
-    <h1>G1583: Filament Interferometer</h1>
-    <canvas id="gameCanvas" width="960" height="540" aria-label="Dark futuristic laboratory background">
-      Your browser does not support the HTML canvas.
-    </canvas>
+  <main class="terminal">
+    <header class="topbar">
+      <a class="wordmark" href="#" aria-label="Filament Interferometer home">
+        <span class="wordmark-icon" aria-hidden="true">F</span>
+        <span>FI<span class="wordmark-divider">/</span>RESEARCH</span>
+      </a>
+      <div class="system-status">
+        <span class="status-light" aria-hidden="true"></span>
+        <span>SYSTEM ONLINE</span>
+        <span class="status-divider" aria-hidden="true"></span>
+        <span class="sector-label">SECTOR 07</span>
+      </div>
+    </header>
+
+    <section class="hero" aria-labelledby="game-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> EXPERIMENT 01 <span class="eyebrow-dot" aria-hidden="true">/</span> WAVE DYNAMICS</p>
+        <h1 id="game-title">FILAMENT<br><span>INTERFEROMETER</span></h1>
+        <p class="description">
+          Enter a quiet corner of the future, where light behaves like a living thing.
+          Learn to guide interference waves and bring delicate filaments into harmony.
+        </p>
+
+        <button class="start-button" id="start-button" type="button" aria-controls="welcome-panel" aria-expanded="false">
+          <span>START GAME</span>
+          <span class="button-arrow" aria-hidden="true">↗</span>
+        </button>
+        <p class="button-hint">YOUR FIRST EXPERIMENT AWAITS</p>
+
+        <section class="welcome-panel" id="welcome-panel" aria-live="polite" hidden>
+          <p class="welcome-label"><span class="status-light" aria-hidden="true"></span> CONNECTION ESTABLISHED</p>
+          <h2>Welcome, Operator.</h2>
+          <p>
+            Your lab is ready. In this experiment, you’ll learn how interference waves
+            respond to your control and discover how to align their filaments.
+            Take a breath—this is your introduction, not a level.
+          </p>
+        </section>
+      </div>
+
+      <div class="visual-panel" aria-label="Abstract visualization of interference waves">
+        <div class="panel-topline">
+          <span>LIVE WAVE VISUALIZATION</span>
+          <span class="panel-index">FIG. 01</span>
+        </div>
+        <div class="wave-art" aria-hidden="true">
+          <div class="orbit orbit-one"></div>
+          <div class="orbit orbit-two"></div>
+          <div class="orbit orbit-three"></div>
+          <div class="wave-core"></div>
+          <span class="wave-point point-one"></span>
+          <span class="wave-point point-two"></span>
+          <span class="wave-point point-three"></span>
+          <span class="axis axis-horizontal"></span>
+          <span class="axis axis-vertical"></span>
+          <span class="crosshair crosshair-one">+</span>
+          <span class="crosshair crosshair-two">+</span>
+        </div>
+        <div class="panel-footer">
+          <span><span class="legend-dot cyan-dot"></span> PHASE A</span>
+          <span><span class="legend-dot violet-dot"></span> PHASE B</span>
+          <span class="wave-readout">λ  486.2 nm</span>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>FILAMENT INTERFEROMETER <span class="footer-separator">/</span> RESEARCH TERMINAL</span>
+      <span>INITIALIZING CURIOSITY <span class="pulse-dots" aria-hidden="true">•••</span></span>
+    </footer>
   </main>
-  <script src="game.js"></script>
 </body>
 </html>
