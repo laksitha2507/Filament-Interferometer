@@ -914,7 +914,9 @@ function activateInterferenceNode(node) {
 
 function updateNodeProgressHud() {
   const activatedCount = interferenceNodes.filter((node) => node.activated).length;
-  nodeProgressValue.textContent = `NODES ${activatedCount}/${interferenceNodes.length}`;
+  nodeProgressValue.textContent = activatedCount === interferenceNodes.length
+    ? `NODES ${activatedCount}/${interferenceNodes.length} · COMPLETE`
+    : `NODES ${activatedCount}/${interferenceNodes.length}`;
   nodeProgressMeter.setAttribute("aria-valuenow", String(activatedCount));
   nodeProgressFill.style.width = `${(activatedCount / interferenceNodes.length) * 100}%`;
 }
