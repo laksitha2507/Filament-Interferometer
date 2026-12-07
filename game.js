@@ -115,6 +115,7 @@ const TEMPERATURE_TARGET_MIN = 60;
 const TEMPERATURE_TARGET_MAX = 70;
 const TEMPERATURE_HOLD_DURATION = 10;
 const MIN_CHAMBER_TEMPERATURE = 0;
+const MAX_CHAMBER_TEMPERATURE = 100;
 const COOLING_RATE = 6;
 const ENERGY_STATION_RECHARGE = 25;
 const ENERGY_STATION_COOLDOWN = 8;
@@ -132,6 +133,8 @@ let level3Unlocked = localStorage.getItem(LEVEL3_UNLOCK_KEY) === "true";
 let levelCompleted = false;
 let controlledTemperature = 55;
 let temperatureInRangeTime = 0;
+let temperatureSafetyAlertActive = false;
+let temperatureRecoveryMessageUntil = 0;
 let coolingMessageUntil = 0;
 let phaseDegrees = 0;
 let elapsedTime = 0;
@@ -261,6 +264,8 @@ window.addEventListener("blur", () => {
 function startArena(levelNumber, resetRun) {
   currentLevel = levelNumber;
   levelCompleted = false;
+  temperatureSafetyAlertActive = false;
+  temperatureRecoveryMessageUntil = 0;
   levelCompleteOverlay.hidden = true;
   energyStation.readyAt = 0;
 
@@ -421,7 +426,10 @@ function adjustWavePhase(change) {
 }
 
 function adjustControlledTemperature(change) {
-  controlledTemperature = Math.max(0, Math.min(100, controlledTemperature + change));
+  controlledTemperature = Math.max(
+    MIN_CHAMBER_TEMPERATURE,
+    Math.min(MAX_CHAMBER_TEMPERATURE, controlledTemperature + change)
+  );
   if (
     controlledTemperature < TEMPERATURE_TARGET_MIN ||
     controlledTemperature > TEMPERATURE_TARGET_MAX
@@ -611,19 +619,39 @@ function updateTemperatureHud() {
     const isInRange =
       hottestTemperature >= TEMPERATURE_TARGET_MIN &&
       hottestTemperature <= TEMPERATURE_TARGET_MAX;
+    const isAboveSafeLimit = hottestTemperature > TEMPERATURE_TARGET_MAX;
+    if (isAboveSafeLimit) {
+      temperatureSafetyAlertActive = true;
+      temperatureRecoveryMessageUntil = 0;
+    } else if (temperatureSafetyAlertActive && isInRange) {
+      temperatureSafetyAlertActive = false;
+      temperatureRecoveryMessageUntil = elapsedTime + 1.5;
+    }
+
     temperatureCard.classList.toggle("is-correct", isInRange);
     temperatureCard.classList.toggle("is-too-low", hottestTemperature < TEMPERATURE_TARGET_MIN);
     temperatureCard.classList.toggle("is-too-high", hottestTemperature > TEMPERATURE_TARGET_MAX);
-    temperatureStatus.textContent = isInRange
-      ? `IN RANGE ${Math.floor(temperatureInRangeTime)}/${TEMPERATURE_HOLD_DURATION}s`
-      : hottestTemperature < TEMPERATURE_TARGET_MIN
-        ? "TOO LOW"
-        : "TOO HIGH";
+    temperatureCard.classList.toggle("is-safety-alert", isAboveSafeLimit);
+    if (isAboveSafeLimit) {
+      temperatureStatus.textContent = "SAFE LIMIT EXCEEDED!";
+    } else if (elapsedTime < temperatureRecoveryMessageUntil) {
+      temperatureStatus.textContent = "Temperature Safe!";
+    } else if (isInRange) {
+      temperatureStatus.textContent =
+        `IN RANGE ${Math.floor(temperatureInRangeTime)}/${TEMPERATURE_HOLD_DURATION}s`;
+    } else {
+      temperatureStatus.textContent = "TOO LOW";
+    }
     temperatureProgress.setAttribute("aria-valuenow", temperatureInRangeTime.toFixed(1));
     temperatureProgressFill.style.width =
       `${Math.min(temperatureInRangeTime / TEMPERATURE_HOLD_DURATION, 1) * 100}%`;
   } else {
-    temperatureCard.classList.remove("is-correct", "is-too-low", "is-too-high");
+    temperatureCard.classList.remove(
+      "is-correct",
+      "is-too-low",
+      "is-too-high",
+      "is-safety-alert"
+    );
   }
 }
 

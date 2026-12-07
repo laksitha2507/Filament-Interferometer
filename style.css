@@ -805,6 +805,17 @@ h1 span {
   color: #ff6249;
 }
 
+.temperature-card.is-safety-alert {
+  border-color: rgba(255, 75, 52, 0.8);
+  animation: temperature-safety-alert 800ms ease-in-out infinite alternate;
+}
+
+.temperature-card.is-safety-alert .temperature-value,
+.temperature-card.is-safety-alert .temperature-status {
+  color: #ff6249;
+  text-shadow: 0 0 9px rgba(255, 75, 52, 0.65);
+}
+
 .temperature-progress {
   height: 4px;
   overflow: hidden;
@@ -1046,6 +1057,16 @@ kbd {
 
   to {
     box-shadow: 0 0 13px rgba(255, 60, 55, 0.85);
+  }
+}
+
+@keyframes temperature-safety-alert {
+  from {
+    box-shadow: 0 0 3px rgba(255, 75, 52, 0.2);
+  }
+
+  to {
+    box-shadow: 0 0 13px rgba(255, 75, 52, 0.65);
   }
 }
 
