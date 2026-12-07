@@ -8,6 +8,7 @@ const scoreValue = document.getElementById("score-value");
 const energyValue = document.getElementById("energy-value");
 const energyMeter = document.getElementById("energy-meter");
 const energyFill = document.getElementById("energy-fill");
+const interceptionMessage = document.getElementById("interception-message");
 
 if (!context) {
   throw new Error("This browser does not support the canvas needed for the game arena.");
@@ -24,6 +25,8 @@ let elapsedTime = 0;
 let lastWaveTime = -1800;
 let previousFrameTime = 0;
 let animationFrameId = null;
+let waveSequence = 0;
+let messageUntil = 0;
 
 startButton.addEventListener("click", () => {
   welcomePanel.hidden = false;
@@ -70,6 +73,10 @@ function startArena() {
   player.y = canvas.height / 2;
   waves.length = 0;
   interceptionEffects.length = 0;
+  waveSequence = 0;
+  messageUntil = 0;
+  interceptionMessage.textContent = "INTERCEPT A WAVE TO SCORE";
+  interceptionMessage.parentElement.classList.remove("wave-success");
   keysPressed.clear();
   updateHud();
   animationFrameId = requestAnimationFrame(animate);
@@ -91,9 +98,10 @@ function animate(timestamp) {
   previousFrameTime = timestamp;
   elapsedTime += deltaTime;
 
-  const playerMoved = movePlayer(deltaTime);
-  updateWaves(deltaTime, playerMoved);
+  const movement = movePlayer(deltaTime);
+  updateWaves(deltaTime, movement);
   updateInterceptionEffects(deltaTime);
+  updateInterceptionMessage();
   drawArena();
 
   animationFrameId = requestAnimationFrame(animate);
@@ -124,34 +132,96 @@ function movePlayer(deltaTime) {
   player.x = Math.max(player.size + 12, Math.min(canvas.width - player.size - 12, player.x));
   player.y = Math.max(player.size + 12, Math.min(canvas.height - player.size - 12, player.y));
   updateHud();
-  return player.x !== previousX || player.y !== previousY;
+  return {
+    moved: player.x !== previousX || player.y !== previousY,
+    previousX,
+    previousY
+  };
 }
 
-function updateWaves(deltaTime, playerMoved) {
+function updateWaves(deltaTime, movement) {
   if (elapsedTime - lastWaveTime >= 1.8) {
-    waves.push({ radius: 0, intercepted: false });
+    spawnEnergyWave();
     lastWaveTime = elapsedTime;
   }
 
   for (let index = waves.length - 1; index >= 0; index -= 1) {
     const wave = waves[index];
-    wave.radius += 185 * deltaTime;
+    wave.previousX = wave.x;
+    wave.previousY = wave.y;
+    wave.traveled += wave.speed * deltaTime;
+    wave.x = wave.startX + wave.directionX * wave.traveled;
+    wave.y = wave.startY + wave.directionY * wave.traveled;
 
-    const distanceToPlayer = Math.hypot(player.x - filament.x, player.y - filament.y);
-    const touchesPlayer = Math.abs(distanceToPlayer - wave.radius) <= player.size + 5;
-
-    if (playerMoved && !wave.intercepted && touchesPlayer) {
+    if (movement.moved && !wave.intercepted && waveTouchesPlayer(wave, movement)) {
       wave.intercepted = true;
       score += 100;
       energy = Math.min(100, energy + 8);
       interceptionEffects.push({ x: player.x, y: player.y, age: 0 });
+      interceptionMessage.textContent = "WAVE INTERCEPTED +100";
+      interceptionMessage.parentElement.classList.add("wave-success");
+      messageUntil = elapsedTime + 1.5;
       updateHud();
+      waves.splice(index, 1);
+      continue;
     }
 
-    if (wave.radius > canvas.width) {
+    if (wave.traveled >= wave.maxDistance) {
       waves.splice(index, 1);
     }
   }
+}
+
+function spawnEnergyWave() {
+  const deltaX = player.x - filament.x;
+  const deltaY = player.y - filament.y;
+  const targetDistance = Math.hypot(deltaX, deltaY);
+  const directionX = targetDistance === 0 ? -1 : deltaX / targetDistance;
+  const directionY = targetDistance === 0 ? 0 : deltaY / targetDistance;
+  const color = waveSequence % 2 === 0
+    ? { rgb: "102, 244, 241", glow: "#66f4f1" }
+    : { rgb: "173, 122, 255", glow: "#ad7aff" };
+
+  waves.push({
+    startX: filament.x,
+    startY: filament.y,
+    previousX: filament.x,
+    previousY: filament.y,
+    x: filament.x,
+    y: filament.y,
+    directionX,
+    directionY,
+    traveled: 0,
+    maxDistance: targetDistance || filament.x,
+    speed: 240,
+    size: 8,
+    color: color.rgb,
+    glow: color.glow,
+    intercepted: false
+  });
+  waveSequence += 1;
+}
+
+function waveTouchesPlayer(wave, movement) {
+  const relativeStartX = wave.previousX - movement.previousX;
+  const relativeStartY = wave.previousY - movement.previousY;
+  const relativeEndX = wave.x - player.x;
+  const relativeEndY = wave.y - player.y;
+  const relativeMoveX = relativeEndX - relativeStartX;
+  const relativeMoveY = relativeEndY - relativeStartY;
+  const relativeMoveLength = relativeMoveX ** 2 + relativeMoveY ** 2;
+  let closestProgress = 0;
+
+  if (relativeMoveLength > 0) {
+    closestProgress = Math.max(0, Math.min(
+      1,
+      -(relativeStartX * relativeMoveX + relativeStartY * relativeMoveY) / relativeMoveLength
+    ));
+  }
+
+  const closestX = relativeStartX + relativeMoveX * closestProgress;
+  const closestY = relativeStartY + relativeMoveY * closestProgress;
+  return Math.hypot(closestX, closestY) <= player.size + wave.size;
 }
 
 function updateInterceptionEffects(deltaTime) {
@@ -160,6 +230,14 @@ function updateInterceptionEffects(deltaTime) {
     if (interceptionEffects[index].age >= 0.45) {
       interceptionEffects.splice(index, 1);
     }
+  }
+}
+
+function updateInterceptionMessage() {
+  if (messageUntil > 0 && elapsedTime >= messageUntil) {
+    interceptionMessage.textContent = "INTERCEPT A WAVE TO SCORE";
+    interceptionMessage.parentElement.classList.remove("wave-success");
+    messageUntil = 0;
   }
 }
 
@@ -208,18 +286,39 @@ function drawGrid() {
 }
 
 function drawWaves() {
-  waves.forEach((wave, index) => {
-    const opacity = Math.max(0, 0.56 - wave.radius / canvas.width * 0.42);
+  waves.forEach((wave) => {
+    const trailLength = Math.min(wave.traveled, 48);
+    const trailX = wave.x - wave.directionX * trailLength;
+    const trailY = wave.y - wave.directionY * trailLength;
+    const trail = context.createLinearGradient(trailX, trailY, wave.x, wave.y);
+    const pulse = 1 + Math.sin(elapsedTime * 12 + wave.traveled * 0.04) * 0.25;
+    trail.addColorStop(0, `rgba(${wave.color}, 0)`);
+    trail.addColorStop(0.7, `rgba(${wave.color}, 0.55)`);
+    trail.addColorStop(1, "#f0ffff");
+
+    context.save();
+    context.lineCap = "round";
+    context.lineWidth = 6;
+    context.strokeStyle = trail;
+    context.shadowBlur = 18;
+    context.shadowColor = wave.glow;
     context.beginPath();
-    context.arc(filament.x, filament.y, wave.radius, 0, Math.PI * 2);
-    context.strokeStyle = index % 2 === 0
-      ? `rgba(102, 244, 241, ${opacity})`
-      : `rgba(173, 122, 255, ${opacity})`;
-    context.lineWidth = 2;
-    context.shadowBlur = 12;
-    context.shadowColor = index % 2 === 0 ? "#66f4f1" : "#ad7aff";
+    context.moveTo(trailX, trailY);
+    context.lineTo(wave.x, wave.y);
     context.stroke();
-    context.shadowBlur = 0;
+
+    context.beginPath();
+    context.arc(wave.x, wave.y, wave.size * pulse, 0, Math.PI * 2);
+    context.fillStyle = "#f4ffff";
+    context.shadowBlur = 20;
+    context.fill();
+
+    context.beginPath();
+    context.arc(wave.x, wave.y, wave.size + 5 * pulse, 0, Math.PI * 2);
+    context.strokeStyle = `rgba(${wave.color}, 0.78)`;
+    context.lineWidth = 1.5;
+    context.stroke();
+    context.restore();
   });
 }
 

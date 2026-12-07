@@ -690,6 +690,11 @@ kbd {
   text-align: right;
 }
 
+.arena-hint.wave-success {
+  color: var(--cyan);
+  text-shadow: 0 0 8px rgba(102, 244, 241, 0.45);
+}
+
 @keyframes wave-drift {
   from {
     transform: rotate(-35deg) scale(0.96);
