@@ -45,6 +45,7 @@ const nodeProgress = document.querySelector(".node-progress");
 const dualWaveProgress = document.getElementById("dual-wave-progress");
 const cyanWaveIndicator = document.getElementById("cyan-wave-indicator");
 const purpleWaveIndicator = document.getElementById("purple-wave-indicator");
+const dualWaveTiming = document.getElementById("dual-wave-timing");
 const controlInstructions = document.getElementById("control-instructions");
 const interferenceCard = document.getElementById("interference-card");
 const interferenceValue = document.getElementById("interference-value");
@@ -123,11 +124,14 @@ const TEMPERATURE_HOLD_DURATION = 10;
 const MIN_CHAMBER_TEMPERATURE = 0;
 const MAX_CHAMBER_TEMPERATURE = 100;
 const COOLING_RATE = 6;
+const DUAL_WAVE_APPROACH_DISTANCE = 120;
+const DUAL_WAVE_TIMING_TOLERANCE = 0.25;
 const ENERGY_STATION_RECHARGE = 25;
 const ENERGY_STATION_COOLDOWN = 8;
 const ENERGY_RECHARGE_MESSAGE_DURATION = 1.5;
 const LEVEL1_COMPLETION_KEY = "level1Completed";
 const LEGACY_LEVEL1_COMPLETION_KEY = "filament-interferometer-level1-complete";
+const LEVEL2_COMPLETION_KEY = "level2Completed";
 const LEVEL3_UNLOCK_KEY = "level3Unlocked";
 const LEVEL4_UNLOCK_KEY = "level4Unlocked";
 let score = 0;
@@ -136,7 +140,9 @@ let currentLevel = 1;
 let level2Unlocked =
   localStorage.getItem(LEVEL1_COMPLETION_KEY) === "true" ||
   localStorage.getItem(LEGACY_LEVEL1_COMPLETION_KEY) === "true";
-let level3Unlocked = localStorage.getItem(LEVEL3_UNLOCK_KEY) === "true";
+let level3Unlocked =
+  localStorage.getItem(LEVEL2_COMPLETION_KEY) === "true" ||
+  localStorage.getItem(LEVEL3_UNLOCK_KEY) === "true";
 let level4Unlocked = localStorage.getItem(LEVEL4_UNLOCK_KEY) === "true";
 let levelCompleted = false;
 let controlledTemperature = 55;
@@ -144,6 +150,7 @@ let temperatureInRangeTime = 0;
 let temperatureSafetyAlertActive = false;
 let temperatureRecoveryMessageUntil = 0;
 let coolingMessageUntil = 0;
+let dualWaveRetryMessageUntil = 0;
 let phaseDegrees = 0;
 let elapsedTime = 0;
 let lastWaveTime = -2.2;
@@ -301,6 +308,7 @@ function startArena(levelNumber, resetRun) {
   }
   coolingStation.occupied = false;
   coolingMessageUntil = 0;
+  dualWaveRetryMessageUntil = 0;
 
   if (levelNumber === 3) {
     controlledTemperature = 55;
@@ -364,7 +372,7 @@ function startArena(levelNumber, resetRun) {
       controlInstructions.textContent = "ARROWS MOVE • A -30° / D +30° • Q COOL / E HEAT";
     } else {
       arenaTitle.textContent = "DUAL WAVE CHALLENGE";
-      arenaIntro.textContent = "Set phase to 180°. Use the arrow keys to guide both waves through the dual-wave target.";
+      arenaIntro.textContent = "Set phase to 180°. Aim the meeting point at the target and synchronize both wave arrivals.";
       controlInstructions.textContent = "ARROWS AIM • A -30° / D +30° • TARGET 180°";
     }
   }
@@ -372,8 +380,10 @@ function startArena(levelNumber, resetRun) {
   dualWaveProgress.hidden = levelNumber !== 4;
   cyanWaveIndicator.textContent = "CYAN WAVE · WAITING";
   purpleWaveIndicator.textContent = "PURPLE WAVE · WAITING";
+  dualWaveTiming.textContent = "TIMING · ALIGN BOTH WAVES";
   cyanWaveIndicator.classList.remove("is-hit");
   purpleWaveIndicator.classList.remove("is-hit");
+  dualWaveTiming.classList.remove("is-open", "is-success", "is-retry");
   temperatureTarget.hidden = levelNumber !== 3;
   temperatureStatus.hidden = levelNumber !== 3;
   temperatureProgress.hidden = levelNumber !== 3;
@@ -382,7 +392,12 @@ function startArena(levelNumber, resetRun) {
     levelNumber === 3 ? "Controlled chamber temperature" : "Glass anode temperature"
   );
   interceptionMessage.textContent = "ALIGN AT MEETING POINT OR REACH CHARGED NODES";
-  interceptionMessage.parentElement.classList.remove("wave-success", "anode-warning", "node-success");
+  interceptionMessage.parentElement.classList.remove(
+    "wave-success",
+    "anode-warning",
+    "node-success",
+    "wave-retry"
+  );
   interferenceValue.textContent = "STANDBY";
   updatePhaseHud();
   interferenceCard.classList.remove("is-active", "is-success", "is-missed");
@@ -424,12 +439,13 @@ function completeCurrentLevel() {
     continueLevelButton.querySelector("span").textContent = "CONTINUE TO LEVEL 2";
     updateLevelSelection();
   } else if (currentLevel === 2) {
+    localStorage.setItem(LEVEL2_COMPLETION_KEY, "true");
     localStorage.setItem(LEVEL3_UNLOCK_KEY, "true");
     level3Unlocked = true;
+    updateLevelSelection();
     levelCompleteTitle.textContent = "LEVEL 2 COMPLETE";
     levelCompleteMessage.textContent = `All three nodes are online. Score: ${String(score).padStart(4, "0")}. Level 3 is unlocked.`;
     continueLevelButton.querySelector("span").textContent = "RETURN TO LEVEL SELECT";
-    updateLevelSelection();
   } else if (currentLevel === 3) {
     localStorage.setItem(LEVEL4_UNLOCK_KEY, "true");
     level4Unlocked = true;
@@ -759,11 +775,19 @@ function updateWavePairs(deltaTime, movement) {
       if (movement.moved && playerCrossedPoint(movement, pair.meetingX, pair.meetingY)) {
         if (isDestructivePhase()) {
           awardDestructiveInterference(pair);
+          if (currentLevel === 4 && !pair.scored && pair.dualWaveOutcome !== "retry") {
+            pair.dualWaveOutcome = "retry";
+            dualWaveRetryMessageUntil = elapsedTime + 1.5;
+          }
           wavePairs.splice(index, 1);
         }
       } else if (pair.alignmentTime <= 0) {
         interferenceOutcome = "MISSED";
         interferenceOutcomeUntil = elapsedTime + 1.2;
+        if (currentLevel === 4 && !pair.scored && pair.dualWaveOutcome !== "retry") {
+          pair.dualWaveOutcome = "retry";
+          dualWaveRetryMessageUntil = elapsedTime + 1.5;
+        }
         wavePairs.splice(index, 1);
       }
       continue;
@@ -780,6 +804,10 @@ function updateWavePairs(deltaTime, movement) {
       if (movement.moved && playerCrossedPoint(movement, pair.meetingX, pair.meetingY)) {
         if (isDestructivePhase()) {
           awardDestructiveInterference(pair);
+          if (currentLevel === 4 && !pair.scored && pair.dualWaveOutcome !== "retry") {
+            pair.dualWaveOutcome = "retry";
+            dualWaveRetryMessageUntil = elapsedTime + 1.5;
+          }
           wavePairs.splice(index, 1);
         }
       }
@@ -789,21 +817,40 @@ function updateWavePairs(deltaTime, movement) {
 
 function updateNodesFromWaves(pair) {
   if (currentLevel === 4) {
-    if (!isDestructivePhase()) {
+    if (!isDestructivePhase() || pair.dualWaveResolved) {
       return;
     }
 
-    pair.dualWaveHits.cyan =
-      pair.dualWaveHits.cyan ||
+    if (
+      !pair.dualWaveHits.cyan &&
       Math.hypot(pair.cyan.x - dualWaveTarget.x, pair.cyan.y - dualWaveTarget.y) <=
-        dualWaveTarget.radius + pair.cyan.size;
-    pair.dualWaveHits.purple =
-      pair.dualWaveHits.purple ||
+        dualWaveTarget.radius + pair.cyan.size
+    ) {
+      pair.dualWaveHits.cyan = true;
+      pair.dualWaveHitAt.cyan = elapsedTime;
+    }
+    if (
+      !pair.dualWaveHits.purple &&
       Math.hypot(pair.purple.x - dualWaveTarget.x, pair.purple.y - dualWaveTarget.y) <=
-        dualWaveTarget.radius + pair.purple.size;
+        dualWaveTarget.radius + pair.purple.size
+    ) {
+      pair.dualWaveHits.purple = true;
+      pair.dualWaveHitAt.purple = elapsedTime;
+    }
 
     if (pair.dualWaveHits.cyan && pair.dualWaveHits.purple) {
-      awardDestructiveInterference(pair);
+      pair.dualWaveResolved = true;
+      if (
+        Math.abs(pair.dualWaveHitAt.cyan - pair.dualWaveHitAt.purple) <=
+        DUAL_WAVE_TIMING_TOLERANCE
+      ) {
+        pair.dualWaveTimingSuccess = true;
+        pair.dualWaveOutcome = "success";
+        awardDestructiveInterference(pair);
+      } else {
+        pair.dualWaveOutcome = "retry";
+        dualWaveRetryMessageUntil = elapsedTime + 1.5;
+      }
     }
     return;
   }
@@ -874,7 +921,7 @@ function awardDestructiveInterference(pair) {
   if (
     pair.scored ||
     !isDestructivePhase() ||
-    (currentLevel === 4 && !(pair.dualWaveHits.cyan && pair.dualWaveHits.purple))
+    (currentLevel === 4 && !pair.dualWaveTimingSuccess)
   ) {
     return;
   }
@@ -916,7 +963,12 @@ function spawnInterferencePair() {
     traveled: 0,
     speed: 180,
     nodesPassed: new Set(),
+    scored: false,
     dualWaveHits: { cyan: false, purple: false },
+    dualWaveHitAt: { cyan: 0, purple: 0 },
+    dualWaveResolved: false,
+    dualWaveTimingSuccess: false,
+    dualWaveOutcome: "",
     interferenceResolved: false
   });
 }
@@ -1008,12 +1060,19 @@ function updateInterceptionMessage() {
 
   messageContainer.classList.remove(
     "wave-success",
+    "wave-retry",
     "anode-warning",
     "node-success",
     "energy-recharge",
     "cooling-active"
   );
-  if (nearHotAnode) {
+  if (currentLevel === 4 && elapsedTime < dualWaveRetryMessageUntil) {
+    interceptionMessage.textContent = "RETRY: WAVES OUT OF SYNC";
+    messageContainer.classList.add("wave-retry");
+  } else if (currentLevel === 4 && elapsedTime < messageUntil) {
+    interceptionMessage.textContent = "DUAL WAVE SYNC +100";
+    messageContainer.classList.add("wave-success");
+  } else if (nearHotAnode) {
     interceptionMessage.textContent = "WARNING: HOT ANODE NEARBY";
     messageContainer.classList.add("anode-warning");
   } else if (
@@ -1029,7 +1088,9 @@ function updateInterceptionMessage() {
     interceptionMessage.textContent = "Node Activated!";
     messageContainer.classList.add("node-success");
   } else if (elapsedTime < messageUntil) {
-    interceptionMessage.textContent = "DESTRUCTIVE INTERFERENCE +100";
+    interceptionMessage.textContent = currentLevel === 4
+      ? "DUAL WAVE SYNC +100"
+      : "DESTRUCTIVE INTERFERENCE +100";
     messageContainer.classList.add("wave-success");
   } else if (currentLevel === 4) {
     interceptionMessage.textContent = "AIM BOTH WAVES THROUGH THE DUAL TARGET";
@@ -1069,6 +1130,20 @@ function updateDualWaveIndicators() {
   const pair = wavePairs[wavePairs.length - 1];
   const cyanReached = Boolean(pair && pair.dualWaveHits.cyan);
   const purpleReached = Boolean(pair && pair.dualWaveHits.purple);
+  let timingWindowOpen = false;
+
+  if (pair && !pair.dualWaveResolved && !pair.interferenceResolved && isDestructivePhase()) {
+    const approachRadius = dualWaveTarget.radius + DUAL_WAVE_APPROACH_DISTANCE;
+    const cyanDistance = Math.hypot(
+      pair.cyan.x - dualWaveTarget.x,
+      pair.cyan.y - dualWaveTarget.y
+    );
+    const purpleDistance = Math.hypot(
+      pair.purple.x - dualWaveTarget.x,
+      pair.purple.y - dualWaveTarget.y
+    );
+    timingWindowOpen = cyanDistance <= approachRadius && purpleDistance <= approachRadius;
+  }
 
   cyanWaveIndicator.textContent = pair
     ? `CYAN WAVE · ${cyanReached ? "TARGET HIT" : "INBOUND"}`
@@ -1078,6 +1153,26 @@ function updateDualWaveIndicators() {
     : "PURPLE WAVE · WAITING";
   cyanWaveIndicator.classList.toggle("is-hit", cyanReached);
   purpleWaveIndicator.classList.toggle("is-hit", purpleReached);
+  if (!pair) {
+    dualWaveTiming.textContent = "TIMING · ALIGN BOTH WAVES";
+  } else if (pair.dualWaveOutcome === "success") {
+    dualWaveTiming.textContent = "SYNC SUCCESS · +100";
+  } else if (pair.dualWaveOutcome === "retry") {
+    dualWaveTiming.textContent = "OUT OF SYNC · RETRY";
+  } else {
+    dualWaveTiming.textContent = timingWindowOpen
+      ? "SYNC WINDOW OPEN"
+      : "TIMING · WAVES INBOUND";
+  }
+  dualWaveTiming.classList.toggle("is-open", timingWindowOpen);
+  dualWaveTiming.classList.toggle(
+    "is-success",
+    Boolean(pair && pair.dualWaveOutcome === "success")
+  );
+  dualWaveTiming.classList.toggle(
+    "is-retry",
+    Boolean(pair && pair.dualWaveOutcome === "retry")
+  );
 }
 
 function updateHud() {
@@ -1196,9 +1291,10 @@ function drawDualWaveTarget() {
   }
 
   const pair = wavePairs[wavePairs.length - 1];
-  const isAligned = Boolean(pair && pair.dualWaveHits.cyan && pair.dualWaveHits.purple);
+  const isAligned = Boolean(pair && pair.dualWaveOutcome === "success");
+  const isOutOfSync = Boolean(pair && pair.dualWaveOutcome === "retry");
   const pulse = 0.5 + Math.sin(elapsedTime * 5) * 0.5;
-  const color = isAligned ? "#69ed9b" : "#ad7aff";
+  const color = isAligned ? "#69ed9b" : isOutOfSync ? "#ff6249" : "#ad7aff";
 
   context.save();
   context.beginPath();

@@ -895,6 +895,27 @@ h1 span {
   text-shadow: 0 0 7px rgba(105, 237, 155, 0.5);
 }
 
+.dual-wave-timing {
+  color: #a7a9bd;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.05em;
+}
+
+.dual-wave-timing.is-open,
+.dual-wave-timing.is-success {
+  color: #69ed9b;
+  text-shadow: 0 0 7px rgba(105, 237, 155, 0.5);
+}
+
+.dual-wave-timing.is-open {
+  animation: low-energy-blink 700ms ease-in-out infinite;
+}
+
+.dual-wave-timing.is-retry {
+  color: #ff6249;
+}
+
 .node-progress {
   display: flex;
   align-items: center;
@@ -1068,6 +1089,11 @@ kbd {
 .arena-hint.cooling-active {
   color: var(--cyan);
   text-shadow: 0 0 9px rgba(102, 244, 241, 0.65);
+}
+
+.arena-hint.wave-retry {
+  color: #ff6249;
+  text-shadow: 0 0 8px rgba(255, 75, 52, 0.5);
 }
 
 .arena-hint.anode-warning {
