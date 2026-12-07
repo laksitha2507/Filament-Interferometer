@@ -97,6 +97,15 @@
           <span class="hud-label">SCORE</span>
           <span class="hud-value" id="score-value" aria-live="polite">0000</span>
         </div>
+        <div class="hud-card temperature-card" id="temperature-card">
+          <div class="energy-heading">
+            <span class="hud-label">ANODE TEMP</span>
+            <span class="temperature-value" id="temperature-value">35°C</span>
+          </div>
+          <div class="energy-meter temperature-meter" id="temperature-meter" role="meter" aria-label="Glass anode temperature" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35">
+            <span id="temperature-fill"></span>
+          </div>
+        </div>
         <div class="hud-card energy-card">
           <div class="energy-heading">
             <span class="hud-label">ENERGY</span>

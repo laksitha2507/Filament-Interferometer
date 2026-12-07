@@ -9,6 +9,10 @@ const energyValue = document.getElementById("energy-value");
 const energyMeter = document.getElementById("energy-meter");
 const energyFill = document.getElementById("energy-fill");
 const interceptionMessage = document.getElementById("interception-message");
+const temperatureCard = document.getElementById("temperature-card");
+const temperatureValue = document.getElementById("temperature-value");
+const temperatureMeter = document.getElementById("temperature-meter");
+const temperatureFill = document.getElementById("temperature-fill");
 
 if (!context) {
   throw new Error("This browser does not support the canvas needed for the game arena.");
@@ -19,6 +23,34 @@ const waves = [];
 const interceptionEffects = [];
 const player = { x: 235, y: canvas.height / 2, size: 15 };
 const filament = { x: canvas.width / 2, y: canvas.height / 2 };
+const anodes = [
+  {
+    x: 700,
+    y: 160,
+    bodyRadius: 22,
+    heatRadius: 58,
+    warningRadius: 112,
+    phase: -Math.PI / 2,
+    temperature: 35,
+    overheated: false,
+    coolingTimer: 0,
+    damageApplied: false
+  },
+  {
+    x: 700,
+    y: 380,
+    bodyRadius: 22,
+    heatRadius: 58,
+    warningRadius: 112,
+    phase: 0,
+    temperature: 67.5,
+    overheated: false,
+    coolingTimer: 0,
+    damageApplied: false
+  }
+];
+const ANODE_WARNING_TEMP = 75;
+const ANODE_OVERHEAT_TEMP = 90;
 let score = 0;
 let energy = 100;
 let elapsedTime = 0;
@@ -76,9 +108,16 @@ function startArena() {
   waveSequence = 0;
   messageUntil = 0;
   interceptionMessage.textContent = "INTERCEPT A WAVE TO SCORE";
-  interceptionMessage.parentElement.classList.remove("wave-success");
+  interceptionMessage.parentElement.classList.remove("wave-success", "anode-warning");
+  anodes.forEach((anode) => {
+    anode.temperature = 35 + ((Math.sin(anode.phase) + 1) / 2) * 65;
+    anode.overheated = false;
+    anode.coolingTimer = 0;
+    anode.damageApplied = false;
+  });
   keysPressed.clear();
   updateHud();
+  updateTemperatureHud();
   animationFrameId = requestAnimationFrame(animate);
 }
 
@@ -98,7 +137,9 @@ function animate(timestamp) {
   previousFrameTime = timestamp;
   elapsedTime += deltaTime;
 
+  updateAnodes(deltaTime);
   const movement = movePlayer(deltaTime);
+  updateAnodeContact();
   updateWaves(deltaTime, movement);
   updateInterceptionEffects(deltaTime);
   updateInterceptionMessage();
@@ -131,12 +172,86 @@ function movePlayer(deltaTime) {
 
   player.x = Math.max(player.size + 12, Math.min(canvas.width - player.size - 12, player.x));
   player.y = Math.max(player.size + 12, Math.min(canvas.height - player.size - 12, player.y));
+  resolveAnodeCollisions();
   updateHud();
   return {
     moved: player.x !== previousX || player.y !== previousY,
     previousX,
     previousY
   };
+}
+
+function updateAnodes(deltaTime) {
+  anodes.forEach((anode) => {
+    const wasOverheated = anode.overheated;
+    anode.temperature = 35 + ((Math.sin(elapsedTime * 0.4 + anode.phase) + 1) / 2) * 65;
+    anode.overheated = anode.temperature >= ANODE_OVERHEAT_TEMP;
+
+    if (wasOverheated && !anode.overheated) {
+      anode.coolingTimer = 1;
+    } else if (anode.coolingTimer > 0) {
+      anode.coolingTimer = Math.max(0, anode.coolingTimer - deltaTime);
+    }
+  });
+
+  updateTemperatureHud();
+}
+
+function updateTemperatureHud() {
+  const hottestTemperature = Math.max(...anodes.map((anode) => anode.temperature));
+  const roundedTemperature = Math.round(hottestTemperature);
+
+  const temperatureText = `${roundedTemperature}°C`;
+  if (temperatureValue.textContent !== temperatureText) {
+    temperatureValue.textContent = temperatureText;
+  }
+
+  temperatureMeter.setAttribute("aria-valuenow", String(roundedTemperature));
+  temperatureFill.style.width = `${hottestTemperature}%`;
+
+  if (hottestTemperature >= ANODE_OVERHEAT_TEMP) {
+    temperatureCard.classList.add("is-hot");
+    temperatureCard.classList.remove("is-warm");
+  } else if (hottestTemperature >= ANODE_WARNING_TEMP) {
+    temperatureCard.classList.remove("is-hot");
+    temperatureCard.classList.add("is-warm");
+  } else {
+    temperatureCard.classList.remove("is-warm", "is-hot");
+  }
+}
+
+function resolveAnodeCollisions() {
+  anodes.forEach((anode) => {
+    let deltaX = player.x - anode.x;
+    let deltaY = player.y - anode.y;
+    let distance = Math.hypot(deltaX, deltaY);
+    const minimumDistance = player.size + anode.bodyRadius;
+
+    if (distance < minimumDistance) {
+      if (distance === 0) {
+        deltaX = 1;
+        distance = 1;
+      }
+
+      player.x = anode.x + (deltaX / distance) * minimumDistance;
+      player.y = anode.y + (deltaY / distance) * minimumDistance;
+    }
+  });
+}
+
+function updateAnodeContact() {
+  anodes.forEach((anode) => {
+    const distance = Math.hypot(player.x - anode.x, player.y - anode.y);
+    const inHeatZone = distance <= anode.heatRadius + player.size;
+
+    if (!inHeatZone) {
+      anode.damageApplied = false;
+    } else if (anode.overheated && !anode.damageApplied) {
+      energy = Math.max(0, energy - 8);
+      anode.damageApplied = true;
+      updateHud();
+    }
+  });
 }
 
 function updateWaves(deltaTime, movement) {
@@ -234,10 +349,21 @@ function updateInterceptionEffects(deltaTime) {
 }
 
 function updateInterceptionMessage() {
-  if (messageUntil > 0 && elapsedTime >= messageUntil) {
+  const nearHotAnode = anodes.some((anode) => {
+    const distance = Math.hypot(player.x - anode.x, player.y - anode.y);
+    return anode.overheated && distance <= anode.warningRadius + player.size;
+  });
+  const messageContainer = interceptionMessage.parentElement;
+
+  messageContainer.classList.remove("wave-success", "anode-warning");
+  if (nearHotAnode) {
+    interceptionMessage.textContent = "WARNING: HOT ANODE NEARBY";
+    messageContainer.classList.add("anode-warning");
+  } else if (elapsedTime < messageUntil) {
+    interceptionMessage.textContent = "WAVE INTERCEPTED +100";
+    messageContainer.classList.add("wave-success");
+  } else {
     interceptionMessage.textContent = "INTERCEPT A WAVE TO SCORE";
-    interceptionMessage.parentElement.classList.remove("wave-success");
-    messageUntil = 0;
   }
 }
 
@@ -255,6 +381,7 @@ function drawArena() {
 
   drawGrid();
   drawWaves();
+  drawAnodes();
   drawFilament();
   drawEnergyBeam();
   drawSplitter();
@@ -339,6 +466,92 @@ function drawFilament() {
   context.shadowBlur = 20;
   context.fill();
   context.restore();
+}
+
+function drawAnodes() {
+  anodes.forEach((anode) => {
+    const isWarm = anode.temperature >= ANODE_WARNING_TEMP;
+    const pulse = 0.5 + Math.sin(elapsedTime * 9 + anode.phase) * 0.5;
+    const glowColor = anode.overheated
+      ? "#ff493b"
+      : isWarm
+        ? "#ff9a4c"
+        : "#66f4f1";
+
+    context.save();
+
+    if (anode.overheated) {
+      context.beginPath();
+      context.arc(anode.x, anode.y, anode.heatRadius, 0, Math.PI * 2);
+      context.fillStyle = `rgba(255, 67, 45, ${0.06 + pulse * 0.07})`;
+      context.fill();
+      context.setLineDash([6, 7]);
+      context.strokeStyle = `rgba(255, 88, 48, ${0.45 + pulse * 0.4})`;
+      context.lineWidth = 2;
+      context.stroke();
+      context.setLineDash([]);
+    }
+
+    if (anode.coolingTimer > 0) {
+      const progress = 1 - anode.coolingTimer;
+      context.beginPath();
+      context.arc(
+        anode.x,
+        anode.y,
+        anode.bodyRadius + 8 + progress * 35,
+        0,
+        Math.PI * 2
+      );
+      context.strokeStyle = `rgba(102, 244, 241, ${1 - progress})`;
+      context.lineWidth = 2;
+      context.shadowBlur = 16;
+      context.shadowColor = "#66f4f1";
+      context.stroke();
+    }
+
+    context.beginPath();
+    for (let point = 0; point < 6; point += 1) {
+      const angle = point * Math.PI / 3 - Math.PI / 2;
+      const x = anode.x + Math.cos(angle) * anode.bodyRadius;
+      const y = anode.y + Math.sin(angle) * anode.bodyRadius;
+      if (point === 0) {
+        context.moveTo(x, y);
+      } else {
+        context.lineTo(x, y);
+      }
+    }
+    context.closePath();
+    context.fillStyle = anode.overheated
+      ? `rgba(255, 65, 45, ${0.2 + pulse * 0.12})`
+      : isWarm
+        ? "rgba(255, 154, 76, 0.2)"
+        : "rgba(102, 244, 241, 0.15)";
+    context.strokeStyle = glowColor;
+    context.lineWidth = 2;
+    context.shadowBlur = anode.overheated ? 24 + pulse * 12 : 14;
+    context.shadowColor = glowColor;
+    context.fill();
+    context.stroke();
+
+    context.beginPath();
+    context.moveTo(anode.x - 7, anode.y);
+    context.lineTo(anode.x + 7, anode.y);
+    context.moveTo(anode.x, anode.y - 7);
+    context.lineTo(anode.x, anode.y + 7);
+    context.strokeStyle = anode.overheated ? "#ffd0a0" : "#b9ffff";
+    context.lineWidth = 1;
+    context.stroke();
+
+    if (anode.overheated) {
+      context.shadowBlur = 0;
+      context.fillStyle = "#ff8060";
+      context.font = "10px monospace";
+      context.textAlign = "center";
+      context.fillText("OVERHEAT", anode.x, anode.y - anode.bodyRadius - 10);
+    }
+
+    context.restore();
+  });
 }
 
 function drawEnergyBeam() {
