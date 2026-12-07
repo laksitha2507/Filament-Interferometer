@@ -60,6 +60,7 @@ const interferenceNodes = levelNodePositions[1].map((position, index) => ({
   ...position,
   id: index + 1,
   readyUntil: 0,
+  activatedAt: 0,
   activated: false
 }));
 const anodes = [
@@ -94,10 +95,14 @@ const PHASE_STEP_DEGREES = 30;
 const DESTRUCTIVE_PHASE_DEGREES = 180;
 const NODE_READY_DURATION = 6;
 const NODE_SCORE = 50;
+const LEVEL1_COMPLETION_KEY = "level1Completed";
+const LEGACY_LEVEL1_COMPLETION_KEY = "filament-interferometer-level1-complete";
 let score = 0;
 let energy = 100;
 let currentLevel = 1;
-let level2Unlocked = false;
+let level2Unlocked =
+  localStorage.getItem(LEVEL1_COMPLETION_KEY) === "true" ||
+  localStorage.getItem(LEGACY_LEVEL1_COMPLETION_KEY) === "true";
 let levelCompleted = false;
 let phaseDegrees = 0;
 let elapsedTime = 0;
@@ -117,6 +122,8 @@ startButton.addEventListener("click", () => {
   document.querySelector(".hero").hidden = true;
   document.querySelector(".footer").hidden = true;
   levelSelectScreen.hidden = false;
+  localStorage.setItem(LEVEL1_COMPLETION_KEY, "true");
+  level2Unlocked = true;
   updateLevelSelection();
   level1Button.focus();
 });
@@ -142,7 +149,7 @@ level2Button.addEventListener("click", () => {
 
   levelSelectScreen.hidden = true;
   arenaScreen.hidden = false;
-  startArena(2, true);
+  startArena(2, false);
 });
 
 backButton.addEventListener("click", () => {
@@ -226,6 +233,7 @@ function startArena(levelNumber, resetRun) {
     node.y = position.y;
     node.radius = position.radius;
     node.readyUntil = 0;
+    node.activatedAt = 0;
     node.activated = false;
   });
   messageUntil = 0;
@@ -267,6 +275,8 @@ function updateLevelSelection() {
   level2Status.textContent = level2Unlocked ? "UNLOCKED · PLAY" : "LOCKED · COMPLETE LEVEL 1";
 }
 
+updateLevelSelection();
+
 function completeCurrentLevel() {
   if (levelCompleted) {
     return;
@@ -277,6 +287,7 @@ function completeCurrentLevel() {
   levelCompleteOverlay.hidden = false;
 
   if (currentLevel === 1) {
+    localStorage.setItem(LEVEL1_COMPLETION_KEY, "true");
     level2Unlocked = true;
     levelCompleteTitle.textContent = "LEVEL 1 COMPLETE";
     levelCompleteMessage.textContent = `All three nodes are online. Score: ${String(score).padStart(4, "0")}. Level 2 is unlocked.`;
@@ -536,8 +547,9 @@ function activateInterferenceNode(node) {
   }
 
   node.activated = true;
+  node.activatedAt = elapsedTime;
   score += NODE_SCORE;
-  nodeMessageUntil = elapsedTime + 1.5;
+  nodeMessageUntil = elapsedTime + 1.2;
   updateHud();
   updateNodeProgressHud();
   if (interferenceNodes.every((interferenceNode) => interferenceNode.activated)) {
@@ -687,12 +699,12 @@ function updateInterceptionMessage() {
   if (nearHotAnode) {
     interceptionMessage.textContent = "WARNING: HOT ANODE NEARBY";
     messageContainer.classList.add("anode-warning");
+  } else if (elapsedTime < nodeMessageUntil) {
+    interceptionMessage.textContent = "Node Activated!";
+    messageContainer.classList.add("node-success");
   } else if (elapsedTime < messageUntil) {
     interceptionMessage.textContent = "DESTRUCTIVE INTERFERENCE +100";
     messageContainer.classList.add("wave-success");
-  } else if (elapsedTime < nodeMessageUntil) {
-    interceptionMessage.textContent = "NODE ACTIVATED +50";
-    messageContainer.classList.add("node-success");
   } else {
     interceptionMessage.textContent = "ALIGN AT MEETING POINT OR REACH CHARGED NODES";
   }
@@ -810,6 +822,24 @@ function drawInterferenceNodes() {
     const color = node.activated || isReady ? "#66f4f1" : "#ad7aff";
 
     context.save();
+    const activationAge = elapsedTime - node.activatedAt;
+    if (node.activated && activationAge < 0.65) {
+      const activationProgress = activationAge / 0.65;
+      context.beginPath();
+      context.arc(
+        node.x,
+        node.y,
+        node.radius + 3 + activationProgress * 20,
+        0,
+        Math.PI * 2
+      );
+      context.strokeStyle = `rgba(102, 244, 241, ${1 - activationProgress})`;
+      context.lineWidth = 2.5 * (1 - activationProgress) + 0.5;
+      context.shadowBlur = 16;
+      context.shadowColor = "#66f4f1";
+      context.stroke();
+    }
+
     context.beginPath();
     context.arc(node.x, node.y, node.radius + (isReady ? pulse * 4 : 0), 0, Math.PI * 2);
     context.setLineDash(node.activated || isReady ? [] : [4, 5]);
