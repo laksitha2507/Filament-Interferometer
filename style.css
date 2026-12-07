@@ -622,6 +622,40 @@ h1 span {
   font-size: 9px;
 }
 
+.interference-heading,
+.phase-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.interference-heading {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.phase-readout {
+  gap: 4px;
+  color: #85879e;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.phase-value {
+  color: var(--violet);
+  transition: color 150ms ease, text-shadow 150ms ease;
+}
+
+.phase-readout.is-target .phase-value {
+  color: var(--cyan);
+  text-shadow: 0 0 9px rgba(102, 244, 241, 0.7);
+}
+
+.phase-readout.is-changing .phase-value {
+  animation: phase-shift 500ms ease-out;
+}
+
 .interference-value {
   color: #b6b8cb;
   font-family: var(--mono);
@@ -756,6 +790,18 @@ kbd {
 
   to {
     box-shadow: 0 0 13px rgba(255, 60, 55, 0.85);
+  }
+}
+
+@keyframes phase-shift {
+  from {
+    color: #ffffff;
+    text-shadow: 0 0 12px rgba(173, 122, 255, 0.95);
+  }
+
+  to {
+    color: var(--violet);
+    text-shadow: 0 0 0 rgba(173, 122, 255, 0);
   }
 }
 

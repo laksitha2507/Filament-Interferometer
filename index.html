@@ -107,7 +107,13 @@
           </div>
         </div>
         <div class="hud-card interference-card" id="interference-card">
-          <span class="hud-label">INTERFERENCE</span>
+          <div class="interference-heading">
+            <span class="hud-label">INTERFERENCE</span>
+            <span class="phase-readout" id="phase-readout" aria-label="Wave phase; destructive target 180 degrees">
+              <span>PHASE</span>
+              <span class="phase-value" id="phase-value" aria-live="polite">000°</span>
+            </span>
+          </div>
           <span class="interference-value" id="interference-value" aria-live="polite">STANDBY</span>
         </div>
         <div class="hud-card energy-card">
@@ -128,7 +134,7 @@
       </div>
 
       <div class="arena-controls" aria-label="Controls">
-        <span class="control-instructions">MOVE THE WAVE-SPLITTER</span>
+        <span class="control-instructions">ARROWS MOVE • A -30° / D +30° • TARGET 180°</span>
         <span class="key-group" aria-hidden="true">
           <kbd>↑</kbd>
           <span><kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd></span>

@@ -15,6 +15,8 @@ const temperatureMeter = document.getElementById("temperature-meter");
 const temperatureFill = document.getElementById("temperature-fill");
 const interferenceCard = document.getElementById("interference-card");
 const interferenceValue = document.getElementById("interference-value");
+const phaseReadout = document.getElementById("phase-readout");
+const phaseValue = document.getElementById("phase-value");
 
 if (!context) {
   throw new Error("This browser does not support the canvas needed for the game arena.");
@@ -53,13 +55,17 @@ const anodes = [
 ];
 const ANODE_WARNING_TEMP = 75;
 const ANODE_OVERHEAT_TEMP = 90;
+const PHASE_STEP_DEGREES = 30;
+const DESTRUCTIVE_PHASE_DEGREES = 180;
 let score = 0;
 let energy = 100;
+let phaseDegrees = 0;
 let elapsedTime = 0;
 let lastWaveTime = -2.2;
 let previousFrameTime = 0;
 let animationFrameId = null;
 let messageUntil = 0;
+let phaseFeedbackUntil = 0;
 let interferenceOutcome = "STANDBY";
 let interferenceOutcomeUntil = 0;
 
@@ -82,12 +88,23 @@ backButton.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (event) => {
-  if (arenaScreen.hidden || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+  if (arenaScreen.hidden) {
     return;
   }
 
-  event.preventDefault();
-  keysPressed.add(event.key);
+  const key = event.key.toLowerCase();
+  if (key === "a" || key === "d") {
+    event.preventDefault();
+    if (!event.repeat) {
+      adjustWavePhase(key === "d" ? PHASE_STEP_DEGREES : -PHASE_STEP_DEGREES);
+    }
+    return;
+  }
+
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+    event.preventDefault();
+    keysPressed.add(event.key);
+  }
 });
 
 window.addEventListener("keyup", (event) => {
@@ -101,6 +118,7 @@ window.addEventListener("blur", () => {
 function startArena() {
   score = 0;
   energy = 100;
+  phaseDegrees = 0;
   elapsedTime = 0;
   lastWaveTime = -2.2;
   previousFrameTime = 0;
@@ -109,11 +127,13 @@ function startArena() {
   wavePairs.length = 0;
   interceptionEffects.length = 0;
   messageUntil = 0;
+  phaseFeedbackUntil = 0;
   interferenceOutcome = "STANDBY";
   interferenceOutcomeUntil = 0;
   interceptionMessage.textContent = "ALIGN AT WAVE MEETING POINT TO SCORE";
   interceptionMessage.parentElement.classList.remove("wave-success", "anode-warning");
   interferenceValue.textContent = "STANDBY";
+  updatePhaseHud();
   interferenceCard.classList.remove("is-active", "is-success", "is-missed");
   anodes.forEach((anode) => {
     anode.temperature = 35 + ((Math.sin(anode.phase) + 1) / 2) * 65;
@@ -136,6 +156,27 @@ function stopArena() {
   keysPressed.clear();
 }
 
+function adjustWavePhase(change) {
+  phaseDegrees = (phaseDegrees + change + 360) % 360;
+  phaseFeedbackUntil = elapsedTime + 0.5;
+  const phaseRadians = (phaseDegrees * Math.PI) / 180;
+  wavePairs.forEach((pair) => {
+    pair.purple.phase = phaseRadians;
+  });
+  updatePhaseHud();
+  updateInterferenceHud();
+}
+
+function isDestructivePhase() {
+  return phaseDegrees === DESTRUCTIVE_PHASE_DEGREES;
+}
+
+function updatePhaseHud() {
+  phaseValue.textContent = `${String(phaseDegrees).padStart(3, "0")}°`;
+  phaseReadout.classList.toggle("is-target", isDestructivePhase());
+  phaseReadout.classList.toggle("is-changing", elapsedTime < phaseFeedbackUntil);
+}
+
 function animate(timestamp) {
   const deltaTime = previousFrameTime === 0
     ? 0
@@ -143,6 +184,7 @@ function animate(timestamp) {
   previousFrameTime = timestamp;
   elapsedTime += deltaTime;
 
+  updatePhaseHud();
   updateAnodes(deltaTime);
   const movement = movePlayer(deltaTime);
   updateAnodeContact();
@@ -273,8 +315,10 @@ function updateWavePairs(deltaTime, movement) {
     if (pair.interferenceResolved) {
       pair.alignmentTime -= deltaTime;
       if (movement.moved && playerCrossedPoint(movement, pair.meetingX, pair.meetingY)) {
-        awardDestructiveInterference(pair);
-        wavePairs.splice(index, 1);
+        if (isDestructivePhase()) {
+          awardDestructiveInterference(pair);
+          wavePairs.splice(index, 1);
+        }
       } else if (pair.alignmentTime <= 0) {
         interferenceOutcome = "MISSED";
         interferenceOutcomeUntil = elapsedTime + 1.2;
@@ -291,15 +335,17 @@ function updateWavePairs(deltaTime, movement) {
       pair.interferenceResolved = true;
       pair.alignmentTime = 1.25;
       if (movement.moved && playerCrossedPoint(movement, pair.meetingX, pair.meetingY)) {
-        awardDestructiveInterference(pair);
-        wavePairs.splice(index, 1);
+        if (isDestructivePhase()) {
+          awardDestructiveInterference(pair);
+          wavePairs.splice(index, 1);
+        }
       }
     }
   }
 }
 
 function awardDestructiveInterference(pair) {
-  if (pair.scored) {
+  if (pair.scored || !isDestructivePhase()) {
     return;
   }
 
@@ -328,10 +374,11 @@ function spawnInterferencePair() {
   const directionY = deltaY / distance;
   const meetingX = (filament.x + targetX) / 2;
   const meetingY = (filament.y + targetY) / 2;
+  const phaseRadians = (phaseDegrees * Math.PI) / 180;
 
   wavePairs.push({
     cyan: createWave(filament.x, filament.y, directionX, directionY, "102, 244, 241", "#66f4f1", 0),
-    purple: createWave(targetX, targetY, -directionX, -directionY, "173, 122, 255", "#ad7aff", Math.PI),
+    purple: createWave(targetX, targetY, -directionX, -directionY, "173, 122, 255", "#ad7aff", phaseRadians),
     meetingX,
     meetingY,
     meetingDistance: distance / 2,
@@ -412,7 +459,7 @@ function updateInterceptionMessage() {
 function updateInterferenceHud() {
   let status = "STANDBY";
   if (wavePairs.some((pair) => pair.interferenceResolved)) {
-    status = "ALIGN NOW";
+    status = isDestructivePhase() ? "ALIGN NOW" : "SET 180°";
   } else if (wavePairs.length > 0) {
     status = "WAVES INBOUND";
   } else if (elapsedTime < interferenceOutcomeUntil) {
@@ -423,7 +470,10 @@ function updateInterferenceHud() {
     interferenceValue.textContent = status;
   }
 
-  interferenceCard.classList.toggle("is-active", status === "WAVES INBOUND" || status === "ALIGN NOW");
+  interferenceCard.classList.toggle(
+    "is-active",
+    status === "WAVES INBOUND" || status === "ALIGN NOW" || status === "SET 180°"
+  );
   interferenceCard.classList.toggle("is-success", status === "DESTRUCTIVE");
   interferenceCard.classList.toggle("is-missed", status === "MISSED");
 }
@@ -487,20 +537,22 @@ function drawWavePairs() {
     context.beginPath();
     context.arc(pair.meetingX, pair.meetingY, markerPulse, 0, Math.PI * 2);
     context.setLineDash(pair.interferenceResolved ? [] : [3, 5]);
-    context.strokeStyle = pair.interferenceResolved
+    context.strokeStyle = pair.interferenceResolved && isDestructivePhase()
       ? "rgba(102, 244, 241, 0.9)"
       : "rgba(173, 122, 255, 0.6)";
     context.lineWidth = pair.interferenceResolved ? 2.5 : 1.5;
     context.shadowBlur = pair.interferenceResolved ? 24 : 10;
-    context.shadowColor = pair.interferenceResolved ? "#66f4f1" : "#ad7aff";
+    context.shadowColor = pair.interferenceResolved && isDestructivePhase() ? "#66f4f1" : "#ad7aff";
     context.stroke();
 
     if (pair.interferenceResolved) {
       context.beginPath();
       context.arc(pair.meetingX, pair.meetingY, markerPulse * 0.55, 0, Math.PI * 2);
-      context.strokeStyle = "rgba(173, 122, 255, 0.85)";
+      context.strokeStyle = isDestructivePhase()
+        ? "rgba(173, 122, 255, 0.85)"
+        : "rgba(255, 160, 112, 0.8)";
       context.lineWidth = 2;
-      context.shadowColor = "#ad7aff";
+      context.shadowColor = isDestructivePhase() ? "#ad7aff" : "#ff9a4c";
       context.stroke();
     }
 
