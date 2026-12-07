@@ -1071,7 +1071,8 @@ kbd {
   text-align: right;
 }
 
-.arena-hint.wave-success {
+.arena-hint.wave-success,
+.arena-hint.wave-detected {
   color: var(--cyan);
   text-shadow: 0 0 8px rgba(102, 244, 241, 0.45);
 }

@@ -151,6 +151,7 @@ let temperatureSafetyAlertActive = false;
 let temperatureRecoveryMessageUntil = 0;
 let coolingMessageUntil = 0;
 let dualWaveRetryMessageUntil = 0;
+let dualWaveDetectedMessageUntil = 0;
 let phaseDegrees = 0;
 let elapsedTime = 0;
 let lastWaveTime = -2.2;
@@ -309,6 +310,7 @@ function startArena(levelNumber, resetRun) {
   coolingStation.occupied = false;
   coolingMessageUntil = 0;
   dualWaveRetryMessageUntil = 0;
+  dualWaveDetectedMessageUntil = 0;
 
   if (levelNumber === 3) {
     controlledTemperature = 55;
@@ -968,6 +970,7 @@ function spawnInterferencePair() {
     dualWaveHitAt: { cyan: 0, purple: 0 },
     dualWaveResolved: false,
     dualWaveTimingSuccess: false,
+    dualWaveDetected: false,
     dualWaveOutcome: "",
     interferenceResolved: false
   });
@@ -1061,6 +1064,7 @@ function updateInterceptionMessage() {
   messageContainer.classList.remove(
     "wave-success",
     "wave-retry",
+    "wave-detected",
     "anode-warning",
     "node-success",
     "energy-recharge",
@@ -1075,6 +1079,9 @@ function updateInterceptionMessage() {
   } else if (nearHotAnode) {
     interceptionMessage.textContent = "WARNING: HOT ANODE NEARBY";
     messageContainer.classList.add("anode-warning");
+  } else if (currentLevel === 4 && elapsedTime < dualWaveDetectedMessageUntil) {
+    interceptionMessage.textContent = "Wave Detected!";
+    messageContainer.classList.add("wave-detected");
   } else if (
     currentLevel === 3 &&
     (coolingStation.occupied || elapsedTime < coolingMessageUntil)
@@ -1131,9 +1138,10 @@ function updateDualWaveIndicators() {
   const cyanReached = Boolean(pair && pair.dualWaveHits.cyan);
   const purpleReached = Boolean(pair && pair.dualWaveHits.purple);
   const timingSuccess = Boolean(pair && pair.dualWaveTimingSuccess);
+  let bothWavesApproaching = false;
   let timingWindowOpen = false;
 
-  if (pair && !pair.dualWaveResolved && !pair.interferenceResolved && isDestructivePhase()) {
+  if (pair && !pair.dualWaveResolved && !pair.interferenceResolved) {
     const approachRadius = dualWaveTarget.radius + DUAL_WAVE_APPROACH_DISTANCE;
     const cyanDistance = Math.hypot(
       pair.cyan.x - dualWaveTarget.x,
@@ -1143,7 +1151,13 @@ function updateDualWaveIndicators() {
       pair.purple.x - dualWaveTarget.x,
       pair.purple.y - dualWaveTarget.y
     );
-    timingWindowOpen = cyanDistance <= approachRadius && purpleDistance <= approachRadius;
+    bothWavesApproaching =
+      cyanDistance <= approachRadius && purpleDistance <= approachRadius;
+    timingWindowOpen = bothWavesApproaching && isDestructivePhase();
+    if (bothWavesApproaching && !pair.dualWaveDetected) {
+      pair.dualWaveDetected = true;
+      dualWaveDetectedMessageUntil = elapsedTime + 1.5;
+    }
   }
 
   cyanWaveIndicator.textContent = pair
@@ -1294,8 +1308,15 @@ function drawDualWaveTarget() {
   const pair = wavePairs[wavePairs.length - 1];
   const isAligned = Boolean(pair && pair.dualWaveOutcome === "success");
   const isOutOfSync = Boolean(pair && pair.dualWaveOutcome === "retry");
+  const isDetected = Boolean(pair && pair.dualWaveDetected);
   const pulse = 0.5 + Math.sin(elapsedTime * 5) * 0.5;
-  const color = isAligned ? "#69ed9b" : isOutOfSync ? "#ff6249" : "#ad7aff";
+  const color = isAligned
+    ? "#69ed9b"
+    : isOutOfSync
+      ? "#ff6249"
+      : isDetected
+        ? "#66f4f1"
+        : "#ad7aff";
 
   context.save();
   context.beginPath();
@@ -1309,7 +1330,11 @@ function drawDualWaveTarget() {
   context.setLineDash([5, 4]);
   context.strokeStyle = isAligned
     ? "rgba(105, 237, 155, 0.9)"
-    : "rgba(173, 122, 255, 0.75)";
+    : isOutOfSync
+      ? "rgba(255, 98, 73, 0.9)"
+      : isDetected
+        ? "rgba(102, 244, 241, 0.9)"
+        : "rgba(173, 122, 255, 0.75)";
   context.lineWidth = 2;
   context.shadowBlur = 14;
   context.shadowColor = color;
