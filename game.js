@@ -13,13 +13,15 @@ const temperatureCard = document.getElementById("temperature-card");
 const temperatureValue = document.getElementById("temperature-value");
 const temperatureMeter = document.getElementById("temperature-meter");
 const temperatureFill = document.getElementById("temperature-fill");
+const interferenceCard = document.getElementById("interference-card");
+const interferenceValue = document.getElementById("interference-value");
 
 if (!context) {
   throw new Error("This browser does not support the canvas needed for the game arena.");
 }
 
 const keysPressed = new Set();
-const waves = [];
+const wavePairs = [];
 const interceptionEffects = [];
 const player = { x: 235, y: canvas.height / 2, size: 15 };
 const filament = { x: canvas.width / 2, y: canvas.height / 2 };
@@ -54,11 +56,12 @@ const ANODE_OVERHEAT_TEMP = 90;
 let score = 0;
 let energy = 100;
 let elapsedTime = 0;
-let lastWaveTime = -1800;
+let lastWaveTime = -2.2;
 let previousFrameTime = 0;
 let animationFrameId = null;
-let waveSequence = 0;
 let messageUntil = 0;
+let interferenceOutcome = "STANDBY";
+let interferenceOutcomeUntil = 0;
 
 startButton.addEventListener("click", () => {
   welcomePanel.hidden = false;
@@ -99,16 +102,19 @@ function startArena() {
   score = 0;
   energy = 100;
   elapsedTime = 0;
-  lastWaveTime = -1800;
+  lastWaveTime = -2.2;
   previousFrameTime = 0;
   player.x = 235;
   player.y = canvas.height / 2;
-  waves.length = 0;
+  wavePairs.length = 0;
   interceptionEffects.length = 0;
-  waveSequence = 0;
   messageUntil = 0;
-  interceptionMessage.textContent = "INTERCEPT A WAVE TO SCORE";
+  interferenceOutcome = "STANDBY";
+  interferenceOutcomeUntil = 0;
+  interceptionMessage.textContent = "ALIGN AT WAVE MEETING POINT TO SCORE";
   interceptionMessage.parentElement.classList.remove("wave-success", "anode-warning");
+  interferenceValue.textContent = "STANDBY";
+  interferenceCard.classList.remove("is-active", "is-success", "is-missed");
   anodes.forEach((anode) => {
     anode.temperature = 35 + ((Math.sin(anode.phase) + 1) / 2) * 65;
     anode.overheated = false;
@@ -140,9 +146,10 @@ function animate(timestamp) {
   updateAnodes(deltaTime);
   const movement = movePlayer(deltaTime);
   updateAnodeContact();
-  updateWaves(deltaTime, movement);
+  updateWavePairs(deltaTime, movement);
   updateInterceptionEffects(deltaTime);
   updateInterceptionMessage();
+  updateInterferenceHud();
   drawArena();
 
   animationFrameId = requestAnimationFrame(animate);
@@ -254,89 +261,124 @@ function updateAnodeContact() {
   });
 }
 
-function updateWaves(deltaTime, movement) {
-  if (elapsedTime - lastWaveTime >= 1.8) {
-    spawnEnergyWave();
+function updateWavePairs(deltaTime, movement) {
+  if (elapsedTime - lastWaveTime >= 2.2) {
+    spawnInterferencePair();
     lastWaveTime = elapsedTime;
   }
 
-  for (let index = waves.length - 1; index >= 0; index -= 1) {
-    const wave = waves[index];
-    wave.previousX = wave.x;
-    wave.previousY = wave.y;
-    wave.traveled += wave.speed * deltaTime;
-    wave.x = wave.startX + wave.directionX * wave.traveled;
-    wave.y = wave.startY + wave.directionY * wave.traveled;
+  for (let index = wavePairs.length - 1; index >= 0; index -= 1) {
+    const pair = wavePairs[index];
 
-    if (movement.moved && !wave.intercepted && waveTouchesPlayer(wave, movement)) {
-      wave.intercepted = true;
-      score += 100;
-      energy = Math.min(100, energy + 8);
-      interceptionEffects.push({ x: player.x, y: player.y, age: 0 });
-      interceptionMessage.textContent = "WAVE INTERCEPTED +100";
-      interceptionMessage.parentElement.classList.add("wave-success");
-      messageUntil = elapsedTime + 1.5;
-      updateHud();
-      waves.splice(index, 1);
+    if (pair.interferenceResolved) {
+      pair.alignmentTime -= deltaTime;
+      if (movement.moved && playerCrossedPoint(movement, pair.meetingX, pair.meetingY)) {
+        awardDestructiveInterference(pair);
+        wavePairs.splice(index, 1);
+      } else if (pair.alignmentTime <= 0) {
+        interferenceOutcome = "MISSED";
+        interferenceOutcomeUntil = elapsedTime + 1.2;
+        wavePairs.splice(index, 1);
+      }
       continue;
     }
 
-    if (wave.traveled >= wave.maxDistance) {
-      waves.splice(index, 1);
+    pair.traveled = Math.min(pair.meetingDistance, pair.traveled + pair.speed * deltaTime);
+    updateWavePosition(pair.cyan, pair.traveled);
+    updateWavePosition(pair.purple, pair.traveled);
+
+    if (pair.traveled >= pair.meetingDistance && !pair.interferenceResolved) {
+      pair.interferenceResolved = true;
+      pair.alignmentTime = 1.25;
+      if (movement.moved && playerCrossedPoint(movement, pair.meetingX, pair.meetingY)) {
+        awardDestructiveInterference(pair);
+        wavePairs.splice(index, 1);
+      }
     }
   }
 }
 
-function spawnEnergyWave() {
-  const deltaX = player.x - filament.x;
-  const deltaY = player.y - filament.y;
-  const targetDistance = Math.hypot(deltaX, deltaY);
-  const directionX = targetDistance === 0 ? -1 : deltaX / targetDistance;
-  const directionY = targetDistance === 0 ? 0 : deltaY / targetDistance;
-  const color = waveSequence % 2 === 0
-    ? { rgb: "102, 244, 241", glow: "#66f4f1" }
-    : { rgb: "173, 122, 255", glow: "#ad7aff" };
+function awardDestructiveInterference(pair) {
+  if (pair.scored) {
+    return;
+  }
 
-  waves.push({
-    startX: filament.x,
-    startY: filament.y,
-    previousX: filament.x,
-    previousY: filament.y,
-    x: filament.x,
-    y: filament.y,
+  pair.scored = true;
+  score += 100;
+  energy = Math.min(100, energy + 8);
+  interceptionEffects.push({ x: pair.meetingX, y: pair.meetingY, age: 0 });
+  messageUntil = elapsedTime + 1.5;
+  interferenceOutcome = "DESTRUCTIVE";
+  interferenceOutcomeUntil = elapsedTime + 1.5;
+  updateHud();
+}
+
+function spawnInterferencePair() {
+  const targetX = player.x;
+  const targetY = player.y;
+  const deltaX = targetX - filament.x;
+  const deltaY = targetY - filament.y;
+  const distance = Math.hypot(deltaX, deltaY);
+
+  if (distance < 80) {
+    return;
+  }
+
+  const directionX = deltaX / distance;
+  const directionY = deltaY / distance;
+  const meetingX = (filament.x + targetX) / 2;
+  const meetingY = (filament.y + targetY) / 2;
+
+  wavePairs.push({
+    cyan: createWave(filament.x, filament.y, directionX, directionY, "102, 244, 241", "#66f4f1", 0),
+    purple: createWave(targetX, targetY, -directionX, -directionY, "173, 122, 255", "#ad7aff", Math.PI),
+    meetingX,
+    meetingY,
+    meetingDistance: distance / 2,
+    traveled: 0,
+    speed: 180,
+    interferenceResolved: false
+  });
+}
+
+function createWave(x, y, directionX, directionY, color, glow, phase) {
+  return {
+    startX: x,
+    startY: y,
+    x,
+    y,
     directionX,
     directionY,
     traveled: 0,
-    maxDistance: targetDistance || filament.x,
-    speed: 240,
     size: 8,
-    color: color.rgb,
-    glow: color.glow,
-    intercepted: false
-  });
-  waveSequence += 1;
+    color,
+    glow,
+    phase
+  };
 }
 
-function waveTouchesPlayer(wave, movement) {
-  const relativeStartX = wave.previousX - movement.previousX;
-  const relativeStartY = wave.previousY - movement.previousY;
-  const relativeEndX = wave.x - player.x;
-  const relativeEndY = wave.y - player.y;
-  const relativeMoveX = relativeEndX - relativeStartX;
-  const relativeMoveY = relativeEndY - relativeStartY;
-  const relativeMoveLength = relativeMoveX ** 2 + relativeMoveY ** 2;
+function updateWavePosition(wave, traveled) {
+  wave.traveled = traveled;
+  wave.x = wave.startX + wave.directionX * traveled;
+  wave.y = wave.startY + wave.directionY * traveled;
+}
+
+function playerCrossedPoint(movement, pointX, pointY) {
+  const moveX = player.x - movement.previousX;
+  const moveY = player.y - movement.previousY;
+  const moveLength = moveX ** 2 + moveY ** 2;
   let closestProgress = 0;
 
-  if (relativeMoveLength > 0) {
+  if (moveLength > 0) {
     closestProgress = Math.max(0, Math.min(
       1,
-      -(relativeStartX * relativeMoveX + relativeStartY * relativeMoveY) / relativeMoveLength
+      ((pointX - movement.previousX) * moveX + (pointY - movement.previousY) * moveY) / moveLength
     ));
   }
 
-  const closestX = relativeStartX + relativeMoveX * closestProgress;
-  const closestY = relativeStartY + relativeMoveY * closestProgress;
-  return Math.hypot(closestX, closestY) <= player.size + wave.size;
+  const closestX = movement.previousX + moveX * closestProgress;
+  const closestY = movement.previousY + moveY * closestProgress;
+  return Math.hypot(pointX - closestX, pointY - closestY) <= player.size + 18;
 }
 
 function updateInterceptionEffects(deltaTime) {
@@ -360,11 +402,30 @@ function updateInterceptionMessage() {
     interceptionMessage.textContent = "WARNING: HOT ANODE NEARBY";
     messageContainer.classList.add("anode-warning");
   } else if (elapsedTime < messageUntil) {
-    interceptionMessage.textContent = "WAVE INTERCEPTED +100";
+    interceptionMessage.textContent = "DESTRUCTIVE INTERFERENCE +100";
     messageContainer.classList.add("wave-success");
   } else {
-    interceptionMessage.textContent = "INTERCEPT A WAVE TO SCORE";
+    interceptionMessage.textContent = "ALIGN AT WAVE MEETING POINT TO SCORE";
   }
+}
+
+function updateInterferenceHud() {
+  let status = "STANDBY";
+  if (wavePairs.some((pair) => pair.interferenceResolved)) {
+    status = "ALIGN NOW";
+  } else if (wavePairs.length > 0) {
+    status = "WAVES INBOUND";
+  } else if (elapsedTime < interferenceOutcomeUntil) {
+    status = interferenceOutcome;
+  }
+
+  if (interferenceValue.textContent !== status) {
+    interferenceValue.textContent = status;
+  }
+
+  interferenceCard.classList.toggle("is-active", status === "WAVES INBOUND" || status === "ALIGN NOW");
+  interferenceCard.classList.toggle("is-success", status === "DESTRUCTIVE");
+  interferenceCard.classList.toggle("is-missed", status === "MISSED");
 }
 
 function updateHud() {
@@ -380,7 +441,7 @@ function drawArena() {
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   drawGrid();
-  drawWaves();
+  drawWavePairs();
   drawAnodes();
   drawFilament();
   drawEnergyBeam();
@@ -412,41 +473,74 @@ function drawGrid() {
   context.restore();
 }
 
-function drawWaves() {
-  waves.forEach((wave) => {
-    const trailLength = Math.min(wave.traveled, 48);
-    const trailX = wave.x - wave.directionX * trailLength;
-    const trailY = wave.y - wave.directionY * trailLength;
-    const trail = context.createLinearGradient(trailX, trailY, wave.x, wave.y);
-    const pulse = 1 + Math.sin(elapsedTime * 12 + wave.traveled * 0.04) * 0.25;
-    trail.addColorStop(0, `rgba(${wave.color}, 0)`);
-    trail.addColorStop(0.7, `rgba(${wave.color}, 0.55)`);
-    trail.addColorStop(1, "#f0ffff");
+function drawWavePairs() {
+  wavePairs.forEach((pair) => {
+    if (!pair.interferenceResolved) {
+      drawWavePulse(pair.cyan);
+      drawWavePulse(pair.purple);
+    }
 
+    const markerPulse = pair.interferenceResolved
+      ? 17 + Math.sin(elapsedTime * 11) * 3
+      : 12 + Math.sin(elapsedTime * 8) * 2;
     context.save();
-    context.lineCap = "round";
-    context.lineWidth = 6;
-    context.strokeStyle = trail;
-    context.shadowBlur = 18;
-    context.shadowColor = wave.glow;
     context.beginPath();
-    context.moveTo(trailX, trailY);
-    context.lineTo(wave.x, wave.y);
+    context.arc(pair.meetingX, pair.meetingY, markerPulse, 0, Math.PI * 2);
+    context.setLineDash(pair.interferenceResolved ? [] : [3, 5]);
+    context.strokeStyle = pair.interferenceResolved
+      ? "rgba(102, 244, 241, 0.9)"
+      : "rgba(173, 122, 255, 0.6)";
+    context.lineWidth = pair.interferenceResolved ? 2.5 : 1.5;
+    context.shadowBlur = pair.interferenceResolved ? 24 : 10;
+    context.shadowColor = pair.interferenceResolved ? "#66f4f1" : "#ad7aff";
     context.stroke();
 
-    context.beginPath();
-    context.arc(wave.x, wave.y, wave.size * pulse, 0, Math.PI * 2);
-    context.fillStyle = "#f4ffff";
-    context.shadowBlur = 20;
-    context.fill();
+    if (pair.interferenceResolved) {
+      context.beginPath();
+      context.arc(pair.meetingX, pair.meetingY, markerPulse * 0.55, 0, Math.PI * 2);
+      context.strokeStyle = "rgba(173, 122, 255, 0.85)";
+      context.lineWidth = 2;
+      context.shadowColor = "#ad7aff";
+      context.stroke();
+    }
 
-    context.beginPath();
-    context.arc(wave.x, wave.y, wave.size + 5 * pulse, 0, Math.PI * 2);
-    context.strokeStyle = `rgba(${wave.color}, 0.78)`;
-    context.lineWidth = 1.5;
-    context.stroke();
     context.restore();
   });
+}
+
+function drawWavePulse(wave) {
+  const trailLength = Math.min(wave.traveled, 48);
+  const trailX = wave.x - wave.directionX * trailLength;
+  const trailY = wave.y - wave.directionY * trailLength;
+  const trail = context.createLinearGradient(trailX, trailY, wave.x, wave.y);
+  const pulse = 1 + Math.sin(elapsedTime * 12 + wave.traveled * 0.04 + wave.phase) * 0.25;
+  trail.addColorStop(0, `rgba(${wave.color}, 0)`);
+  trail.addColorStop(0.7, `rgba(${wave.color}, 0.55)`);
+  trail.addColorStop(1, "#f0ffff");
+
+  context.save();
+  context.lineCap = "round";
+  context.lineWidth = 6;
+  context.strokeStyle = trail;
+  context.shadowBlur = 18;
+  context.shadowColor = wave.glow;
+  context.beginPath();
+  context.moveTo(trailX, trailY);
+  context.lineTo(wave.x, wave.y);
+  context.stroke();
+
+  context.beginPath();
+  context.arc(wave.x, wave.y, wave.size * pulse, 0, Math.PI * 2);
+  context.fillStyle = "#f4ffff";
+  context.shadowBlur = 20;
+  context.fill();
+
+  context.beginPath();
+  context.arc(wave.x, wave.y, wave.size + 5 * pulse, 0, Math.PI * 2);
+  context.strokeStyle = `rgba(${wave.color}, 0.78)`;
+  context.lineWidth = 1.5;
+  context.stroke();
+  context.restore();
 }
 
 function drawFilament() {
@@ -639,6 +733,18 @@ function drawInterceptionEffects() {
     context.shadowBlur = 16;
     context.shadowColor = "#66f4f1";
     context.stroke();
+
+    context.beginPath();
+    context.arc(effect.x, effect.y, player.size * 0.6 + progress * 16, 0, Math.PI * 2);
+    context.strokeStyle = `rgba(173, 122, 255, ${1 - progress})`;
+    context.lineWidth = 2;
+    context.shadowColor = "#ad7aff";
+    context.stroke();
+
+    context.beginPath();
+    context.arc(effect.x, effect.y, Math.max(1, 5 * (1 - progress)), 0, Math.PI * 2);
+    context.fillStyle = "#f4ffff";
+    context.fill();
     context.restore();
   });
 }

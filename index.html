@@ -81,7 +81,7 @@
         <div>
           <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> EXPERIMENT 01 <span class="eyebrow-dot" aria-hidden="true">/</span> ACTIVE</p>
           <h2>INTERFERENCE ARENA</h2>
-          <p class="arena-intro">Welcome, Operator. Guide your splitter with the arrow keys and intercept the filament's energy waves.</p>
+          <p class="arena-intro">Welcome, Operator. Use the arrow keys to align your splitter with the point where the cyan and purple waves meet.</p>
         </div>
         <button class="back-button" id="back-button" type="button">
           <span aria-hidden="true">←</span> BACK TO MENU
@@ -106,6 +106,10 @@
             <span id="temperature-fill"></span>
           </div>
         </div>
+        <div class="hud-card interference-card" id="interference-card">
+          <span class="hud-label">INTERFERENCE</span>
+          <span class="interference-value" id="interference-value" aria-live="polite">STANDBY</span>
+        </div>
         <div class="hud-card energy-card">
           <div class="energy-heading">
             <span class="hud-label">ENERGY</span>
@@ -118,7 +122,7 @@
       </div>
 
       <div class="canvas-frame">
-        <canvas class="arena-canvas" id="game-canvas" width="960" height="540" aria-label="Level 1 laboratory arena. Use the arrow keys to move the wave-splitter and intercept waves from the central tungsten filament.">
+        <canvas class="arena-canvas" id="game-canvas" width="960" height="540" aria-label="Level 1 laboratory arena. Use the arrow keys to align the wave-splitter with the point where cyan and purple waves meet.">
           Your browser does not support HTML Canvas.
         </canvas>
       </div>
@@ -129,7 +133,7 @@
           <kbd>↑</kbd>
           <span><kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd></span>
         </span>
-        <span class="arena-hint"><span class="legend-dot cyan-dot"></span> <span id="interception-message" aria-live="polite">INTERCEPT A WAVE TO SCORE</span></span>
+        <span class="arena-hint"><span class="legend-dot cyan-dot"></span> <span id="interception-message" aria-live="polite">ALIGN AT WAVE MEETING POINT TO SCORE</span></span>
       </div>
     </section>
 
