@@ -15,6 +15,7 @@ if (!context) {
 
 const keysPressed = new Set();
 const waves = [];
+const interceptionEffects = [];
 const player = { x: 235, y: canvas.height / 2, size: 15 };
 const filament = { x: canvas.width / 2, y: canvas.height / 2 };
 let score = 0;
@@ -68,6 +69,7 @@ function startArena() {
   player.x = 235;
   player.y = canvas.height / 2;
   waves.length = 0;
+  interceptionEffects.length = 0;
   keysPressed.clear();
   updateHud();
   animationFrameId = requestAnimationFrame(animate);
@@ -89,14 +91,17 @@ function animate(timestamp) {
   previousFrameTime = timestamp;
   elapsedTime += deltaTime;
 
-  movePlayer(deltaTime);
-  updateWaves(deltaTime);
+  const playerMoved = movePlayer(deltaTime);
+  updateWaves(deltaTime, playerMoved);
+  updateInterceptionEffects(deltaTime);
   drawArena();
 
   animationFrameId = requestAnimationFrame(animate);
 }
 
 function movePlayer(deltaTime) {
+  const previousX = player.x;
+  const previousY = player.y;
   let horizontal = 0;
   let vertical = 0;
 
@@ -112,36 +117,48 @@ function movePlayer(deltaTime) {
     player.x += (horizontal / length) * speed * deltaTime;
     player.y += (vertical / length) * speed * deltaTime;
     energy = Math.max(0, energy - 5 * deltaTime);
-  } else if (!isMoving) {
+  } else {
     energy = Math.min(100, energy + 3 * deltaTime);
   }
 
   player.x = Math.max(player.size + 12, Math.min(canvas.width - player.size - 12, player.x));
   player.y = Math.max(player.size + 12, Math.min(canvas.height - player.size - 12, player.y));
   updateHud();
+  return player.x !== previousX || player.y !== previousY;
 }
 
-function updateWaves(deltaTime) {
+function updateWaves(deltaTime, playerMoved) {
   if (elapsedTime - lastWaveTime >= 1.8) {
-    waves.push({ radius: 0, hitPlayer: false });
+    waves.push({ radius: 0, intercepted: false });
     lastWaveTime = elapsedTime;
   }
 
   for (let index = waves.length - 1; index >= 0; index -= 1) {
     const wave = waves[index];
-    const previousRadius = wave.radius;
     wave.radius += 185 * deltaTime;
 
     const distanceToPlayer = Math.hypot(player.x - filament.x, player.y - filament.y);
-    if (!wave.hitPlayer && previousRadius < distanceToPlayer && wave.radius >= distanceToPlayer) {
-      wave.hitPlayer = true;
+    const touchesPlayer = Math.abs(distanceToPlayer - wave.radius) <= player.size + 5;
+
+    if (playerMoved && !wave.intercepted && touchesPlayer) {
+      wave.intercepted = true;
       score += 100;
       energy = Math.min(100, energy + 8);
+      interceptionEffects.push({ x: player.x, y: player.y, age: 0 });
       updateHud();
     }
 
     if (wave.radius > canvas.width) {
       waves.splice(index, 1);
+    }
+  }
+}
+
+function updateInterceptionEffects(deltaTime) {
+  for (let index = interceptionEffects.length - 1; index >= 0; index -= 1) {
+    interceptionEffects[index].age += deltaTime;
+    if (interceptionEffects[index].age >= 0.45) {
+      interceptionEffects.splice(index, 1);
     }
   }
 }
@@ -161,7 +178,9 @@ function drawArena() {
   drawGrid();
   drawWaves();
   drawFilament();
+  drawEnergyBeam();
   drawSplitter();
+  drawInterceptionEffects();
 }
 
 function drawGrid() {
@@ -223,6 +242,55 @@ function drawFilament() {
   context.restore();
 }
 
+function drawEnergyBeam() {
+  const deltaX = player.x - filament.x;
+  const deltaY = player.y - filament.y;
+  const distance = Math.hypot(deltaX, deltaY);
+  const directionX = distance === 0 ? -1 : deltaX / distance;
+  const directionY = distance === 0 ? 0 : deltaY / distance;
+  const pulse = 0.7 + Math.sin(elapsedTime * 5) * 0.2;
+  const beamGradient = context.createLinearGradient(
+    filament.x,
+    filament.y,
+    player.x,
+    player.y
+  );
+  beamGradient.addColorStop(0, "rgba(255, 222, 150, 0.95)");
+  beamGradient.addColorStop(0.45, "rgba(102, 244, 241, 0.85)");
+  beamGradient.addColorStop(1, "rgba(102, 244, 241, 0.3)");
+
+  context.save();
+  context.globalAlpha = pulse;
+  context.lineCap = "round";
+  context.strokeStyle = beamGradient;
+  context.shadowBlur = 16;
+  context.shadowColor = "#66f4f1";
+  context.lineWidth = 7;
+  context.beginPath();
+  context.moveTo(filament.x, filament.y);
+  context.lineTo(player.x, player.y);
+  context.stroke();
+
+  context.globalAlpha = 1;
+  context.lineWidth = 2;
+  context.stroke();
+
+  const splitAngle = 0.55;
+  [-splitAngle, splitAngle].forEach((angle) => {
+    const rayX = directionX * Math.cos(angle) - directionY * Math.sin(angle);
+    const rayY = directionX * Math.sin(angle) + directionY * Math.cos(angle);
+    context.globalAlpha = pulse;
+    context.strokeStyle = "#8ffcff";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(player.x, player.y);
+    context.lineTo(player.x + rayX * 48, player.y + rayY * 48);
+    context.stroke();
+  });
+
+  context.restore();
+}
+
 function drawSplitter() {
   context.save();
   context.translate(player.x, player.y);
@@ -246,4 +314,19 @@ function drawSplitter() {
   context.lineTo(player.x + 19, player.y);
   context.stroke();
   context.restore();
+}
+
+function drawInterceptionEffects() {
+  interceptionEffects.forEach((effect) => {
+    const progress = effect.age / 0.45;
+    context.save();
+    context.beginPath();
+    context.arc(effect.x, effect.y, player.size + progress * 24, 0, Math.PI * 2);
+    context.strokeStyle = `rgba(102, 244, 241, ${1 - progress})`;
+    context.lineWidth = 3 * (1 - progress) + 1;
+    context.shadowBlur = 16;
+    context.shadowColor = "#66f4f1";
+    context.stroke();
+    context.restore();
+  });
 }
