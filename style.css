@@ -895,6 +895,23 @@ h1 span {
   text-shadow: 0 0 7px rgba(105, 237, 155, 0.5);
 }
 
+.dual-wave-pulse-status {
+  color: #a7a9bd;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.05em;
+}
+
+.dual-wave-pulse-status.is-warning {
+  color: #ffb54f;
+  animation: low-energy-blink 700ms ease-in-out infinite;
+}
+
+.dual-wave-pulse-status.is-active {
+  color: #ff6249;
+  text-shadow: 0 0 7px rgba(255, 98, 73, 0.5);
+}
+
 .dual-wave-timing {
   color: #a7a9bd;
   font-family: var(--mono);

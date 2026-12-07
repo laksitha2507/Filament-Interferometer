@@ -46,6 +46,7 @@ const dualWaveProgress = document.getElementById("dual-wave-progress");
 const cyanWaveIndicator = document.getElementById("cyan-wave-indicator");
 const purpleWaveIndicator = document.getElementById("purple-wave-indicator");
 const dualWaveTiming = document.getElementById("dual-wave-timing");
+const level4PulseStatus = document.getElementById("level-4-pulse-status");
 const controlInstructions = document.getElementById("control-instructions");
 const interferenceCard = document.getElementById("interference-card");
 const interferenceValue = document.getElementById("interference-value");
@@ -126,6 +127,9 @@ const MAX_CHAMBER_TEMPERATURE = 100;
 const COOLING_RATE = 6;
 const DUAL_WAVE_APPROACH_DISTANCE = 120;
 const DUAL_WAVE_TIMING_TOLERANCE = 0.25;
+const LEVEL4_PULSE_INTERVAL = 8;
+const LEVEL4_PULSE_WARNING_DURATION = 1.5;
+const LEVEL4_PULSE_DURATION = 0.8;
 const ENERGY_STATION_RECHARGE = 25;
 const ENERGY_STATION_COOLDOWN = 8;
 const ENERGY_RECHARGE_MESSAGE_DURATION = 1.5;
@@ -152,6 +156,7 @@ let temperatureRecoveryMessageUntil = 0;
 let coolingMessageUntil = 0;
 let dualWaveRetryMessageUntil = 0;
 let dualWaveDetectedMessageUntil = 0;
+let level4PulseCycleTime = 0;
 let phaseDegrees = 0;
 let elapsedTime = 0;
 let lastWaveTime = -2.2;
@@ -311,6 +316,7 @@ function startArena(levelNumber, resetRun) {
   coolingMessageUntil = 0;
   dualWaveRetryMessageUntil = 0;
   dualWaveDetectedMessageUntil = 0;
+  level4PulseCycleTime = levelNumber === 4 ? LEVEL4_PULSE_DURATION : 0;
 
   if (levelNumber === 3) {
     controlledTemperature = 55;
@@ -539,6 +545,10 @@ function animate(timestamp) {
     : Math.min((timestamp - previousFrameTime) / 1000, 0.05);
   previousFrameTime = timestamp;
   elapsedTime += deltaTime;
+  if (currentLevel === 4) {
+    level4PulseCycleTime =
+      (level4PulseCycleTime + deltaTime) % LEVEL4_PULSE_INTERVAL;
+  }
 
   updatePhaseHud();
   if (levelCompleted) {
@@ -819,7 +829,7 @@ function updateWavePairs(deltaTime, movement) {
 
 function updateNodesFromWaves(pair) {
   if (currentLevel === 4) {
-    if (!isDestructivePhase() || pair.dualWaveResolved) {
+    if (!isDestructivePhase() || pair.dualWaveResolved || isLevel4PulseActive()) {
       return;
     }
 
@@ -1190,6 +1200,20 @@ function updateDualWaveIndicators() {
     "is-retry",
     Boolean(pair && pair.dualWaveOutcome === "retry")
   );
+  const pulseWarning =
+    level4PulseCycleTime >= LEVEL4_PULSE_INTERVAL - LEVEL4_PULSE_WARNING_DURATION;
+  const pulseActive = isLevel4PulseActive();
+  level4PulseStatus.textContent = pulseActive
+    ? "PULSE ACTIVE · TARGET PAUSED"
+    : pulseWarning
+      ? `PULSE WARNING · ${Math.ceil(LEVEL4_PULSE_INTERVAL - level4PulseCycleTime)}s`
+      : `NEXT PULSE · ${Math.ceil(LEVEL4_PULSE_INTERVAL - level4PulseCycleTime)}s`;
+  level4PulseStatus.classList.toggle("is-warning", pulseWarning);
+  level4PulseStatus.classList.toggle("is-active", pulseActive);
+}
+
+function isLevel4PulseActive() {
+  return currentLevel === 4 && level4PulseCycleTime < LEVEL4_PULSE_DURATION;
 }
 
 function updateHud() {
@@ -1311,14 +1335,19 @@ function drawDualWaveTarget() {
   const isAligned = Boolean(pair && pair.dualWaveOutcome === "success");
   const isOutOfSync = Boolean(pair && pair.dualWaveOutcome === "retry");
   const isDetected = Boolean(pair && pair.dualWaveDetected);
+  const isPulseWarning =
+    level4PulseCycleTime >= LEVEL4_PULSE_INTERVAL - LEVEL4_PULSE_WARNING_DURATION;
+  const isPulseActive = isLevel4PulseActive();
   const pulse = 0.5 + Math.sin(elapsedTime * 5) * 0.5;
   const color = isAligned
     ? "#69ed9b"
-    : isOutOfSync
+    : isOutOfSync || isPulseActive
       ? "#ff6249"
-      : isDetected
-        ? "#66f4f1"
-        : "#ad7aff";
+      : isPulseWarning
+        ? "#ffb54f"
+        : isDetected
+          ? "#66f4f1"
+          : "#ad7aff";
 
   context.save();
   context.beginPath();
@@ -1332,11 +1361,13 @@ function drawDualWaveTarget() {
   context.setLineDash([5, 4]);
   context.strokeStyle = isAligned
     ? "rgba(105, 237, 155, 0.9)"
-    : isOutOfSync
+    : isOutOfSync || isPulseActive
       ? "rgba(255, 98, 73, 0.9)"
-      : isDetected
-        ? "rgba(102, 244, 241, 0.9)"
-        : "rgba(173, 122, 255, 0.75)";
+      : isPulseWarning
+        ? "rgba(255, 181, 79, 0.9)"
+        : isDetected
+          ? "rgba(102, 244, 241, 0.9)"
+          : "rgba(173, 122, 255, 0.75)";
   context.lineWidth = 2;
   context.shadowBlur = 14;
   context.shadowColor = color;
