@@ -1130,6 +1130,7 @@ function updateDualWaveIndicators() {
   const pair = wavePairs[wavePairs.length - 1];
   const cyanReached = Boolean(pair && pair.dualWaveHits.cyan);
   const purpleReached = Boolean(pair && pair.dualWaveHits.purple);
+  const timingSuccess = Boolean(pair && pair.dualWaveTimingSuccess);
   let timingWindowOpen = false;
 
   if (pair && !pair.dualWaveResolved && !pair.interferenceResolved && isDestructivePhase()) {
@@ -1151,8 +1152,8 @@ function updateDualWaveIndicators() {
   purpleWaveIndicator.textContent = pair
     ? `PURPLE WAVE · ${purpleReached ? "TARGET HIT" : "INBOUND"}`
     : "PURPLE WAVE · WAITING";
-  cyanWaveIndicator.classList.toggle("is-hit", cyanReached);
-  purpleWaveIndicator.classList.toggle("is-hit", purpleReached);
+  cyanWaveIndicator.classList.toggle("is-hit", cyanReached && timingSuccess);
+  purpleWaveIndicator.classList.toggle("is-hit", purpleReached && timingSuccess);
   if (!pair) {
     dualWaveTiming.textContent = "TIMING · ALIGN BOTH WAVES";
   } else if (pair.dualWaveOutcome === "success") {
