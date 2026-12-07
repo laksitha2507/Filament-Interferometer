@@ -489,6 +489,207 @@ h1 span {
   letter-spacing: 0.22em;
 }
 
+.hero[hidden],
+.footer[hidden] {
+  display: none;
+}
+
+.arena-screen[hidden] {
+  display: none;
+}
+
+.arena-screen {
+  flex: 1;
+  padding: clamp(30px, 5vh, 52px) 0 30px;
+}
+
+.arena-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 25px;
+}
+
+.arena-heading .eyebrow {
+  margin-bottom: 12px;
+  font-size: 8px;
+}
+
+.arena-heading h2 {
+  margin: 0;
+  color: #efefff;
+  font-size: clamp(22px, 3vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+.arena-intro {
+  margin: 9px 0 0;
+  color: #9295ac;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.back-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid rgba(173, 122, 255, 0.38);
+  background: rgba(99, 64, 144, 0.1);
+  color: #d7c4f8;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+.back-button:hover {
+  border-color: var(--violet);
+  background: rgba(99, 64, 144, 0.24);
+}
+
+.back-button:focus-visible {
+  outline: 2px solid #e8ffff;
+  outline-offset: 3px;
+}
+
+.back-button > span {
+  color: var(--violet);
+  font-size: 15px;
+}
+
+.game-hud {
+  display: grid;
+  grid-template-columns: 1fr 1fr minmax(160px, 1.4fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.hud-card {
+  display: flex;
+  min-height: 59px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 13px;
+  border: 1px solid rgba(165, 165, 208, 0.13);
+  background: rgba(11, 13, 25, 0.76);
+}
+
+.hud-label,
+.hud-caption,
+.energy-value,
+.control-instructions,
+.arena-hint {
+  color: #85879e;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+}
+
+.hud-value {
+  color: #e8e7fa;
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.hud-caption {
+  color: #656981;
+}
+
+.energy-card {
+  gap: 8px;
+}
+
+.energy-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.energy-value {
+  color: var(--cyan);
+}
+
+.energy-meter {
+  height: 5px;
+  overflow: hidden;
+  background: rgba(165, 165, 208, 0.12);
+}
+
+.energy-meter > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #51dce3, #a9ffff);
+  box-shadow: 0 0 10px rgba(102, 244, 241, 0.65);
+  transition: width 100ms linear;
+}
+
+.canvas-frame {
+  padding: 5px;
+  border: 1px solid rgba(102, 244, 241, 0.26);
+  background: rgba(7, 11, 19, 0.85);
+  box-shadow: 0 0 28px rgba(49, 194, 205, 0.07), inset 0 0 24px rgba(102, 244, 241, 0.025);
+}
+
+.arena-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #080d18;
+}
+
+.arena-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 2px 0;
+}
+
+.control-instructions {
+  color: #b6b8cb;
+}
+
+.key-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+kbd {
+  display: inline-grid;
+  width: 24px;
+  height: 21px;
+  place-items: center;
+  border: 1px solid rgba(165, 165, 208, 0.24);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: rgba(20, 22, 38, 0.9);
+  color: #c9cbe0;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.key-group > span {
+  display: flex;
+  gap: 3px;
+}
+
+.arena-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: right;
+}
+
 @keyframes wave-drift {
   from {
     transform: rotate(-35deg) scale(0.96);
@@ -531,6 +732,10 @@ h1 span {
     width: min(100%, 490px);
     justify-self: center;
   }
+
+  .arena-screen {
+    padding-top: 40px;
+  }
 }
 
 @media (max-width: 420px) {
@@ -571,6 +776,42 @@ h1 span {
   .panel-footer {
     gap: 11px;
     font-size: 7px;
+  }
+
+  .arena-heading {
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .back-button {
+    align-self: flex-start;
+  }
+
+  .game-hud {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .energy-card {
+    grid-column: 1 / -1;
+  }
+
+  .arena-controls {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .control-instructions {
+    width: calc(100% - 65px);
+    align-self: center;
+  }
+
+  .key-group {
+    order: -1;
+  }
+
+  .arena-hint {
+    width: 100%;
+    text-align: left;
   }
 }
 

@@ -33,7 +33,7 @@
           Learn to guide interference waves and bring delicate filaments into harmony.
         </p>
 
-        <button class="start-button" id="start-button" type="button" aria-controls="welcome-panel" aria-expanded="false">
+        <button class="start-button" id="start-button" type="button" aria-controls="welcome-panel arena-screen" aria-expanded="false">
           <span>START GAME</span>
           <span class="button-arrow" aria-hidden="true">↗</span>
         </button>
@@ -73,6 +73,54 @@
           <span><span class="legend-dot violet-dot"></span> PHASE B</span>
           <span class="wave-readout">λ  486.2 nm</span>
         </div>
+      </div>
+    </section>
+
+    <section class="arena-screen" id="arena-screen" aria-label="Level 1 game arena" hidden>
+      <div class="arena-heading">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> EXPERIMENT 01 <span class="eyebrow-dot" aria-hidden="true">/</span> ACTIVE</p>
+          <h2>INTERFERENCE ARENA</h2>
+          <p class="arena-intro">Welcome, Operator. Guide your splitter with the arrow keys and intercept the filament's energy waves.</p>
+        </div>
+        <button class="back-button" id="back-button" type="button">
+          <span aria-hidden="true">←</span> BACK TO MENU
+        </button>
+      </div>
+
+      <div class="game-hud" aria-label="Game status">
+        <div class="hud-card">
+          <span class="hud-label">LEVEL</span>
+          <span class="hud-value">01 <span class="hud-caption">/ 01</span></span>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">SCORE</span>
+          <span class="hud-value" id="score-value" aria-live="polite">0000</span>
+        </div>
+        <div class="hud-card energy-card">
+          <div class="energy-heading">
+            <span class="hud-label">ENERGY</span>
+            <span class="energy-value" id="energy-value">100%</span>
+          </div>
+          <div class="energy-meter" id="energy-meter" role="meter" aria-label="Energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <span id="energy-fill"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="canvas-frame">
+        <canvas class="arena-canvas" id="game-canvas" width="960" height="540" aria-label="Level 1 laboratory arena. Use the arrow keys to move the wave-splitter and intercept waves from the central tungsten filament.">
+          Your browser does not support HTML Canvas.
+        </canvas>
+      </div>
+
+      <div class="arena-controls" aria-label="Controls">
+        <span class="control-instructions">MOVE THE WAVE-SPLITTER</span>
+        <span class="key-group" aria-hidden="true">
+          <kbd>↑</kbd>
+          <span><kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd></span>
+        </span>
+        <span class="arena-hint"><span class="legend-dot cyan-dot"></span> INTERCEPT A WAVE TO SCORE</span>
       </div>
     </section>
 
