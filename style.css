@@ -755,7 +755,9 @@ h1 span {
 }
 
 .energy-warning {
-  color: #ff9a4c;
+  color: #ff6249;
+  text-shadow: 0 0 8px rgba(255, 75, 52, 0.55);
+  animation: low-energy-blink 900ms ease-in-out infinite;
 }
 
 .energy-card.is-low .energy-value {
@@ -996,6 +998,12 @@ kbd {
 
   to {
     box-shadow: 0 0 13px rgba(255, 60, 55, 0.85);
+  }
+}
+
+@keyframes low-energy-blink {
+  50% {
+    opacity: 0.55;
   }
 }
 
