@@ -47,6 +47,7 @@ const wavePairs = [];
 const interceptionEffects = [];
 const player = { x: 235, y: canvas.height / 2, size: 15 };
 const filament = { x: canvas.width / 2, y: canvas.height / 2 };
+const energyStation = { x: 560, y: canvas.height / 2, radius: 22, readyAt: 0 };
 const levelNodePositions = {
   1: [
     { x: 280, y: 250, radius: 17 },
@@ -101,6 +102,9 @@ const NODE_SCORE = 50;
 const NODE_ACTIVATION_ENERGY_COST = 5;
 const NODE_ACTIVATION_RECHARGE = 3;
 const LOW_ENERGY_THRESHOLD = 20;
+const ENERGY_STATION_RECHARGE = 25;
+const ENERGY_STATION_COOLDOWN = 8;
+const ENERGY_RECHARGE_MESSAGE_DURATION = 1.5;
 const LEVEL1_COMPLETION_KEY = "level1Completed";
 const LEGACY_LEVEL1_COMPLETION_KEY = "filament-interferometer-level1-complete";
 let score = 0;
@@ -117,6 +121,7 @@ let previousFrameTime = 0;
 let animationFrameId = null;
 let messageUntil = 0;
 let nodeMessageUntil = 0;
+let energyRechargeMessageUntil = 0;
 let phaseFeedbackUntil = 0;
 let screenFeedbackUntil = 0;
 let interferenceOutcome = "STANDBY";
@@ -213,6 +218,7 @@ function startArena(levelNumber, resetRun) {
   currentLevel = levelNumber;
   levelCompleted = false;
   levelCompleteOverlay.hidden = true;
+  energyStation.readyAt = 0;
 
   if (resetRun) {
     score = 0;
@@ -244,6 +250,7 @@ function startArena(levelNumber, resetRun) {
   });
   messageUntil = 0;
   nodeMessageUntil = 0;
+  energyRechargeMessageUntil = 0;
   phaseFeedbackUntil = 0;
   screenFeedbackUntil = 0;
   canvasFrame.classList.remove("is-interference-hit");
@@ -358,6 +365,7 @@ function animate(timestamp) {
   updateAnodeContact();
   updateWavePairs(deltaTime, movement);
   updateInterferenceNodes();
+  updateEnergyStation();
   updateInterceptionEffects(deltaTime);
   updateInterceptionMessage();
   updateInterferenceHud();
@@ -471,6 +479,22 @@ function updateAnodeContact() {
       updateHud();
     }
   });
+}
+
+function updateEnergyStation() {
+  if (currentLevel !== 2 || elapsedTime < energyStation.readyAt || energy >= 100) {
+    return;
+  }
+
+  const distance = Math.hypot(player.x - energyStation.x, player.y - energyStation.y);
+  if (distance > energyStation.radius + player.size) {
+    return;
+  }
+
+  energy = Math.min(100, energy + ENERGY_STATION_RECHARGE);
+  energyStation.readyAt = elapsedTime + ENERGY_STATION_COOLDOWN;
+  energyRechargeMessageUntil = elapsedTime + ENERGY_RECHARGE_MESSAGE_DURATION;
+  updateHud();
 }
 
 function updateWavePairs(deltaTime, movement) {
@@ -705,10 +729,18 @@ function updateInterceptionMessage() {
   });
   const messageContainer = interceptionMessage.parentElement;
 
-  messageContainer.classList.remove("wave-success", "anode-warning", "node-success");
+  messageContainer.classList.remove(
+    "wave-success",
+    "anode-warning",
+    "node-success",
+    "energy-recharge"
+  );
   if (nearHotAnode) {
     interceptionMessage.textContent = "WARNING: HOT ANODE NEARBY";
     messageContainer.classList.add("anode-warning");
+  } else if (elapsedTime < energyRechargeMessageUntil) {
+    interceptionMessage.textContent = "Energy Recharged!";
+    messageContainer.classList.add("energy-recharge");
   } else if (elapsedTime < nodeMessageUntil) {
     interceptionMessage.textContent = "Node Activated!";
     messageContainer.classList.add("node-success");
@@ -763,11 +795,55 @@ function drawArena() {
   drawLevelTwoNodePath();
   drawWavePairs();
   drawInterferenceNodes();
+  drawEnergyStation();
   drawAnodes();
   drawFilament();
   drawEnergyBeam();
   drawSplitter();
   drawInterceptionEffects();
+}
+
+function drawEnergyStation() {
+  if (currentLevel !== 2) {
+    return;
+  }
+
+  const isReady = elapsedTime >= energyStation.readyAt;
+  const pulse = 0.5 + Math.sin(elapsedTime * 5) * 0.5;
+  const color = isReady ? "#66f4f1" : "#ad7aff";
+
+  context.save();
+  context.beginPath();
+  context.arc(
+    energyStation.x,
+    energyStation.y,
+    energyStation.radius + (isReady ? pulse * 3 : 0),
+    0,
+    Math.PI * 2
+  );
+  context.fillStyle = isReady ? "rgba(102, 244, 241, 0.12)" : "rgba(173, 122, 255, 0.08)";
+  context.strokeStyle = isReady
+    ? `rgba(102, 244, 241, ${0.65 + pulse * 0.35})`
+    : "rgba(173, 122, 255, 0.5)";
+  context.lineWidth = 2;
+  context.shadowBlur = isReady ? 18 : 8;
+  context.shadowColor = color;
+  context.fill();
+  context.stroke();
+
+  context.fillStyle = color;
+  context.font = "bold 14px monospace";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("+", energyStation.x, energyStation.y);
+  context.font = "8px monospace";
+  context.textBaseline = "alphabetic";
+  context.fillText(
+    isReady ? "RECHARGE +25%" : "RECHARGING",
+    energyStation.x,
+    energyStation.y + energyStation.radius + 14
+  );
+  context.restore();
 }
 
 function drawGrid() {
