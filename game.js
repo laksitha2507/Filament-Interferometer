@@ -3,6 +3,7 @@ const welcomePanel = document.getElementById("welcome-panel");
 const arenaScreen = document.getElementById("arena-screen");
 const backButton = document.getElementById("back-button");
 const canvas = document.getElementById("game-canvas");
+const canvasFrame = canvas.parentElement;
 const context = canvas.getContext("2d");
 const scoreValue = document.getElementById("score-value");
 const energyValue = document.getElementById("energy-value");
@@ -66,6 +67,7 @@ let previousFrameTime = 0;
 let animationFrameId = null;
 let messageUntil = 0;
 let phaseFeedbackUntil = 0;
+let screenFeedbackUntil = 0;
 let interferenceOutcome = "STANDBY";
 let interferenceOutcomeUntil = 0;
 
@@ -128,6 +130,8 @@ function startArena() {
   interceptionEffects.length = 0;
   messageUntil = 0;
   phaseFeedbackUntil = 0;
+  screenFeedbackUntil = 0;
+  canvasFrame.classList.remove("is-interference-hit");
   interferenceOutcome = "STANDBY";
   interferenceOutcomeUntil = 0;
   interceptionMessage.textContent = "ALIGN AT WAVE MEETING POINT TO SCORE";
@@ -192,6 +196,7 @@ function animate(timestamp) {
   updateInterceptionEffects(deltaTime);
   updateInterceptionMessage();
   updateInterferenceHud();
+  canvasFrame.classList.toggle("is-interference-hit", elapsedTime < screenFeedbackUntil);
   drawArena();
 
   animationFrameId = requestAnimationFrame(animate);
@@ -352,8 +357,9 @@ function awardDestructiveInterference(pair) {
   pair.scored = true;
   score += 100;
   energy = Math.min(100, energy + 8);
-  interceptionEffects.push({ x: pair.meetingX, y: pair.meetingY, age: 0 });
+  interceptionEffects.push(createInterferenceEffect(pair.meetingX, pair.meetingY));
   messageUntil = elapsedTime + 1.5;
+  screenFeedbackUntil = Math.max(screenFeedbackUntil, elapsedTime + 0.45);
   interferenceOutcome = "DESTRUCTIVE";
   interferenceOutcomeUntil = elapsedTime + 1.5;
   updateHud();
@@ -430,11 +436,40 @@ function playerCrossedPoint(movement, pointX, pointY) {
 
 function updateInterceptionEffects(deltaTime) {
   for (let index = interceptionEffects.length - 1; index >= 0; index -= 1) {
-    interceptionEffects[index].age += deltaTime;
-    if (interceptionEffects[index].age >= 0.45) {
+    const effect = interceptionEffects[index];
+    effect.age += deltaTime;
+    if (effect.age >= effect.lifetime) {
       interceptionEffects.splice(index, 1);
+      continue;
     }
+
+    effect.particles.forEach((particle) => {
+      particle.x += particle.velocityX * deltaTime;
+      particle.y += particle.velocityY * deltaTime;
+      particle.velocityX *= 1 - deltaTime * 1.5;
+      particle.velocityY *= 1 - deltaTime * 1.5;
+    });
   }
+}
+
+function createInterferenceEffect(x, y) {
+  const particles = [];
+  const particleCount = 24;
+
+  for (let index = 0; index < particleCount; index += 1) {
+    const angle = (Math.PI * 2 * index) / particleCount + Math.random() * 0.15;
+    const speed = 65 + Math.random() * 105;
+    particles.push({
+      x,
+      y,
+      velocityX: Math.cos(angle) * speed,
+      velocityY: Math.sin(angle) * speed,
+      size: 1.5 + Math.random() * 2,
+      color: index % 2 === 0 ? "#66f4f1" : "#ad7aff"
+    });
+  }
+
+  return { x, y, age: 0, lifetime: 0.72, particles };
 }
 
 function updateInterceptionMessage() {
@@ -776,19 +811,33 @@ function drawSplitter() {
 
 function drawInterceptionEffects() {
   interceptionEffects.forEach((effect) => {
-    const progress = effect.age / 0.45;
+    const progress = effect.age / effect.lifetime;
+    const opacity = 1 - progress;
+
+    effect.particles.forEach((particle) => {
+      context.save();
+      context.globalAlpha = opacity;
+      context.beginPath();
+      context.arc(particle.x, particle.y, particle.size * (1 - progress * 0.5), 0, Math.PI * 2);
+      context.fillStyle = particle.color;
+      context.shadowBlur = 10 * opacity;
+      context.shadowColor = particle.color;
+      context.fill();
+      context.restore();
+    });
+
     context.save();
     context.beginPath();
-    context.arc(effect.x, effect.y, player.size + progress * 24, 0, Math.PI * 2);
-    context.strokeStyle = `rgba(102, 244, 241, ${1 - progress})`;
-    context.lineWidth = 3 * (1 - progress) + 1;
+    context.arc(effect.x, effect.y, player.size + progress * 48, 0, Math.PI * 2);
+    context.strokeStyle = `rgba(102, 244, 241, ${opacity})`;
+    context.lineWidth = 3 * opacity + 1;
     context.shadowBlur = 16;
     context.shadowColor = "#66f4f1";
     context.stroke();
 
     context.beginPath();
-    context.arc(effect.x, effect.y, player.size * 0.6 + progress * 16, 0, Math.PI * 2);
-    context.strokeStyle = `rgba(173, 122, 255, ${1 - progress})`;
+    context.arc(effect.x, effect.y, player.size * 0.6 + progress * 30, 0, Math.PI * 2);
+    context.strokeStyle = `rgba(173, 122, 255, ${opacity})`;
     context.lineWidth = 2;
     context.shadowColor = "#ad7aff";
     context.stroke();

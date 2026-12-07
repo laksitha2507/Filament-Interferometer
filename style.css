@@ -715,10 +715,25 @@ h1 span {
 }
 
 .canvas-frame {
+  position: relative;
   padding: 5px;
   border: 1px solid rgba(102, 244, 241, 0.26);
   background: rgba(7, 11, 19, 0.85);
   box-shadow: 0 0 28px rgba(49, 194, 205, 0.07), inset 0 0 24px rgba(102, 244, 241, 0.025);
+}
+
+.canvas-frame.is-interference-hit {
+  animation: interference-frame-flash 450ms ease-out;
+}
+
+.canvas-frame.is-interference-hit::after {
+  position: absolute;
+  z-index: 1;
+  inset: 5px;
+  background: radial-gradient(ellipse at center, rgba(102, 244, 241, 0.14), transparent 68%);
+  content: "";
+  pointer-events: none;
+  animation: interference-screen-flash 450ms ease-out both;
 }
 
 .arena-canvas {
@@ -802,6 +817,26 @@ kbd {
   to {
     color: var(--violet);
     text-shadow: 0 0 0 rgba(173, 122, 255, 0);
+  }
+}
+
+@keyframes interference-frame-flash {
+  0% {
+    box-shadow: 0 0 32px rgba(102, 244, 241, 0.55), inset 0 0 24px rgba(102, 244, 241, 0.16);
+  }
+
+  100% {
+    box-shadow: 0 0 28px rgba(49, 194, 205, 0.07), inset 0 0 24px rgba(102, 244, 241, 0.025);
+  }
+}
+
+@keyframes interference-screen-flash {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
   }
 }
 
