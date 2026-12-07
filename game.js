@@ -22,6 +22,9 @@ const scoreValue = document.getElementById("score-value");
 const energyValue = document.getElementById("energy-value");
 const energyMeter = document.getElementById("energy-meter");
 const energyFill = document.getElementById("energy-fill");
+const energyCard = document.querySelector(".energy-card");
+const energyUsageIndicator = document.getElementById("energy-usage");
+const energyWarning = document.getElementById("energy-warning");
 const interceptionMessage = document.getElementById("interception-message");
 const nodeProgressValue = document.getElementById("node-progress-value");
 const nodeProgressMeter = document.getElementById("node-progress-meter");
@@ -95,6 +98,9 @@ const PHASE_STEP_DEGREES = 30;
 const DESTRUCTIVE_PHASE_DEGREES = 180;
 const NODE_READY_DURATION = 6;
 const NODE_SCORE = 50;
+const NODE_ACTIVATION_ENERGY_COST = 5;
+const NODE_ACTIVATION_RECHARGE = 3;
+const LOW_ENERGY_THRESHOLD = 20;
 const LEVEL1_COMPLETION_KEY = "level1Completed";
 const LEGACY_LEVEL1_COMPLETION_KEY = "filament-interferometer-level1-complete";
 let score = 0;
@@ -549,6 +555,10 @@ function activateInterferenceNode(node) {
   node.activated = true;
   node.activatedAt = elapsedTime;
   score += NODE_SCORE;
+  if (currentLevel === 2) {
+    energy = Math.max(0, energy - NODE_ACTIVATION_ENERGY_COST);
+    energy = Math.min(100, energy + NODE_ACTIVATION_RECHARGE);
+  }
   nodeMessageUntil = elapsedTime + 1.2;
   updateHud();
   updateNodeProgressHud();
@@ -737,6 +747,11 @@ function updateHud() {
   energyValue.textContent = `${Math.round(energy)}%`;
   energyMeter.setAttribute("aria-valuenow", String(Math.round(energy)));
   energyFill.style.width = `${energy}%`;
+  energyUsageIndicator.hidden = currentLevel !== 2;
+  energyUsageIndicator.textContent =
+    `NODE COST -${NODE_ACTIVATION_ENERGY_COST}% / RECHARGE +${NODE_ACTIVATION_RECHARGE}%`;
+  energyWarning.hidden = energy > LOW_ENERGY_THRESHOLD;
+  energyCard.classList.toggle("is-low", energy <= LOW_ENERGY_THRESHOLD);
 }
 
 function drawArena() {
