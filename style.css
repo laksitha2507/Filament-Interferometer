@@ -912,6 +912,11 @@ h1 span {
   text-shadow: 0 0 7px rgba(255, 98, 73, 0.5);
 }
 
+.dual-wave-pulse-status.is-recovery {
+  color: var(--cyan);
+  text-shadow: 0 0 7px rgba(102, 244, 241, 0.45);
+}
+
 .dual-wave-timing {
   color: #a7a9bd;
   font-family: var(--mono);

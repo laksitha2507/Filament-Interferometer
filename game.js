@@ -130,6 +130,7 @@ const DUAL_WAVE_TIMING_TOLERANCE = 0.25;
 const LEVEL4_PULSE_INTERVAL = 8;
 const LEVEL4_PULSE_WARNING_DURATION = 1.5;
 const LEVEL4_PULSE_DURATION = 0.8;
+const LEVEL4_PULSE_RECOVERY_DURATION = 1.5;
 const ENERGY_STATION_RECHARGE = 25;
 const ENERGY_STATION_COOLDOWN = 8;
 const ENERGY_RECHARGE_MESSAGE_DURATION = 1.5;
@@ -316,7 +317,9 @@ function startArena(levelNumber, resetRun) {
   coolingMessageUntil = 0;
   dualWaveRetryMessageUntil = 0;
   dualWaveDetectedMessageUntil = 0;
-  level4PulseCycleTime = levelNumber === 4 ? LEVEL4_PULSE_DURATION : 0;
+  level4PulseCycleTime = levelNumber === 4
+    ? LEVEL4_PULSE_DURATION + LEVEL4_PULSE_RECOVERY_DURATION
+    : 0;
 
   if (levelNumber === 3) {
     controlledTemperature = 55;
@@ -829,7 +832,12 @@ function updateWavePairs(deltaTime, movement) {
 
 function updateNodesFromWaves(pair) {
   if (currentLevel === 4) {
-    if (!isDestructivePhase() || pair.dualWaveResolved || isLevel4PulseActive()) {
+    if (
+      !isDestructivePhase() ||
+      pair.dualWaveResolved ||
+      isLevel4PulseActive() ||
+      isLevel4PulseRecovering()
+    ) {
       return;
     }
 
@@ -1203,17 +1211,30 @@ function updateDualWaveIndicators() {
   const pulseWarning =
     level4PulseCycleTime >= LEVEL4_PULSE_INTERVAL - LEVEL4_PULSE_WARNING_DURATION;
   const pulseActive = isLevel4PulseActive();
+  const pulseRecovering = isLevel4PulseRecovering();
   level4PulseStatus.textContent = pulseActive
     ? "PULSE ACTIVE · TARGET PAUSED"
+    : pulseRecovering
+      ? `PULSE ENDED · RECOVERY ${(
+        LEVEL4_PULSE_DURATION + LEVEL4_PULSE_RECOVERY_DURATION - level4PulseCycleTime
+      ).toFixed(1)}s`
     : pulseWarning
       ? `PULSE WARNING · ${Math.ceil(LEVEL4_PULSE_INTERVAL - level4PulseCycleTime)}s`
       : `NEXT PULSE · ${Math.ceil(LEVEL4_PULSE_INTERVAL - level4PulseCycleTime)}s`;
   level4PulseStatus.classList.toggle("is-warning", pulseWarning);
   level4PulseStatus.classList.toggle("is-active", pulseActive);
+  level4PulseStatus.classList.toggle("is-recovery", pulseRecovering);
 }
 
 function isLevel4PulseActive() {
   return currentLevel === 4 && level4PulseCycleTime < LEVEL4_PULSE_DURATION;
+}
+
+function isLevel4PulseRecovering() {
+  return currentLevel === 4 &&
+    level4PulseCycleTime >= LEVEL4_PULSE_DURATION &&
+    level4PulseCycleTime <
+      LEVEL4_PULSE_DURATION + LEVEL4_PULSE_RECOVERY_DURATION;
 }
 
 function updateHud() {
@@ -1338,6 +1359,7 @@ function drawDualWaveTarget() {
   const isPulseWarning =
     level4PulseCycleTime >= LEVEL4_PULSE_INTERVAL - LEVEL4_PULSE_WARNING_DURATION;
   const isPulseActive = isLevel4PulseActive();
+  const isPulseRecovering = isLevel4PulseRecovering();
   const pulse = 0.5 + Math.sin(elapsedTime * 5) * 0.5;
   const color = isAligned
     ? "#69ed9b"
@@ -1345,7 +1367,7 @@ function drawDualWaveTarget() {
       ? "#ff6249"
       : isPulseWarning
         ? "#ffb54f"
-        : isDetected
+        : isPulseRecovering || isDetected
           ? "#66f4f1"
           : "#ad7aff";
 
@@ -1365,7 +1387,7 @@ function drawDualWaveTarget() {
       ? "rgba(255, 98, 73, 0.9)"
       : isPulseWarning
         ? "rgba(255, 181, 79, 0.9)"
-        : isDetected
+        : isPulseRecovering || isDetected
           ? "rgba(102, 244, 241, 0.9)"
           : "rgba(173, 122, 255, 0.75)";
   context.lineWidth = 2;
