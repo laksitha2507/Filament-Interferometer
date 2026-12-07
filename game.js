@@ -1213,17 +1213,23 @@ function updateDualWaveIndicators() {
   const pulseActive = isLevel4PulseActive();
   const pulseRecovering = isLevel4PulseRecovering();
   level4PulseStatus.textContent = pulseActive
-    ? "PULSE ACTIVE · TARGET PAUSED"
+    ? "PULSE ACTIVE · NODE LOCKED"
     : pulseRecovering
-      ? `PULSE ENDED · RECOVERY ${(
+      ? `PULSE ENDED · NODE LOCKED ${(
         LEVEL4_PULSE_DURATION + LEVEL4_PULSE_RECOVERY_DURATION - level4PulseCycleTime
       ).toFixed(1)}s`
     : pulseWarning
       ? `PULSE WARNING · ${Math.ceil(LEVEL4_PULSE_INTERVAL - level4PulseCycleTime)}s`
-      : `NEXT PULSE · ${Math.ceil(LEVEL4_PULSE_INTERVAL - level4PulseCycleTime)}s`;
+      : `READY · NEXT PULSE IN ${Math.ceil(
+        LEVEL4_PULSE_INTERVAL - level4PulseCycleTime
+      )}s`;
   level4PulseStatus.classList.toggle("is-warning", pulseWarning);
   level4PulseStatus.classList.toggle("is-active", pulseActive);
   level4PulseStatus.classList.toggle("is-recovery", pulseRecovering);
+  level4PulseStatus.classList.toggle(
+    "is-ready",
+    !pulseWarning && !pulseActive && !pulseRecovering
+  );
 }
 
 function isLevel4PulseActive() {

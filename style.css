@@ -917,6 +917,10 @@ h1 span {
   text-shadow: 0 0 7px rgba(102, 244, 241, 0.45);
 }
 
+.dual-wave-pulse-status.is-ready {
+  color: #69ed9b;
+}
+
 .dual-wave-timing {
   color: #a7a9bd;
   font-family: var(--mono);
