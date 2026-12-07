@@ -870,6 +870,31 @@ h1 span {
   letter-spacing: 0.1em;
 }
 
+.dual-wave-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dual-wave-indicator {
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.05em;
+}
+
+.cyan-wave-indicator {
+  color: var(--cyan);
+}
+
+.purple-wave-indicator {
+  color: var(--violet);
+}
+
+.dual-wave-indicator.is-hit {
+  color: #69ed9b;
+  text-shadow: 0 0 7px rgba(105, 237, 155, 0.5);
+}
+
 .node-progress {
   display: flex;
   align-items: center;

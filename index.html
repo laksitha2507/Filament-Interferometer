@@ -81,7 +81,7 @@
         <div>
           <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> RESEARCH PROGRAM <span class="eyebrow-dot" aria-hidden="true">/</span> SELECT EXPERIMENT</p>
           <h2 id="level-select-title">CHOOSE YOUR LEVEL</h2>
-          <p class="arena-intro">Complete Level 1 to unlock the multi-node challenge. Complete Level 2 to unlock temperature control.</p>
+          <p class="arena-intro">Complete each challenge to unlock the next level.</p>
         </div>
         <button class="back-button" id="level-select-back-button" type="button">
           <span aria-hidden="true">←</span> MAIN MENU
@@ -103,6 +103,11 @@
           <strong>TEMPERATURE CONTROL</strong>
           <span class="level-option-status" id="level-3-status">LOCKED · COMPLETE LEVEL 2</span>
         </button>
+        <button class="level-option is-locked" id="level-4-button" type="button" disabled>
+          <span class="level-option-label">LEVEL 04</span>
+          <strong>DUAL WAVE CHALLENGE</strong>
+          <span class="level-option-status" id="level-4-status">LOCKED · COMPLETE LEVEL 3</span>
+        </button>
       </div>
     </section>
 
@@ -121,7 +126,7 @@
       <div class="game-hud" aria-label="Game status">
         <div class="hud-card">
           <span class="hud-label">LEVEL</span>
-          <span class="hud-value"><span id="level-number">01</span> <span class="hud-caption">/ 03</span></span>
+          <span class="hud-value"><span id="level-number">01</span> <span class="hud-caption">/ 04</span></span>
         </div>
         <div class="hud-card">
           <span class="hud-label">SCORE</span>
@@ -150,6 +155,10 @@
             </span>
           </div>
           <span class="interference-value" id="interference-value" aria-live="polite">STANDBY</span>
+          <div class="dual-wave-progress" id="dual-wave-progress" role="status" aria-live="polite" hidden>
+            <span class="dual-wave-indicator cyan-wave-indicator" id="cyan-wave-indicator">CYAN WAVE · WAITING</span>
+            <span class="dual-wave-indicator purple-wave-indicator" id="purple-wave-indicator">PURPLE WAVE · WAITING</span>
+          </div>
           <div class="node-progress">
             <span class="node-progress-value" id="node-progress-value" aria-live="polite">NODES 0/3</span>
             <div class="node-progress-track" id="node-progress-meter" role="progressbar" aria-label="Activated interference nodes" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0">
