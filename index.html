@@ -81,7 +81,7 @@
         <div>
           <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> RESEARCH PROGRAM <span class="eyebrow-dot" aria-hidden="true">/</span> SELECT EXPERIMENT</p>
           <h2 id="level-select-title">CHOOSE YOUR LEVEL</h2>
-          <p class="arena-intro">Complete Level 1 to unlock the multi-node challenge.</p>
+          <p class="arena-intro">Complete Level 1 to unlock the multi-node challenge. Complete Level 2 to unlock temperature control.</p>
         </div>
         <button class="back-button" id="level-select-back-button" type="button">
           <span aria-hidden="true">←</span> MAIN MENU
@@ -97,6 +97,11 @@
           <span class="level-option-label">LEVEL 02</span>
           <strong>MULTI-NODE CHALLENGE</strong>
           <span class="level-option-status" id="level-2-status">LOCKED · COMPLETE LEVEL 1</span>
+        </button>
+        <button class="level-option is-locked" id="level-3-button" type="button" disabled>
+          <span class="level-option-label">LEVEL 03</span>
+          <strong>TEMPERATURE CONTROL</strong>
+          <span class="level-option-status" id="level-3-status">LOCKED · COMPLETE LEVEL 2</span>
         </button>
       </div>
     </section>
@@ -116,7 +121,7 @@
       <div class="game-hud" aria-label="Game status">
         <div class="hud-card">
           <span class="hud-label">LEVEL</span>
-          <span class="hud-value"><span id="level-number">01</span> <span class="hud-caption">/ 02</span></span>
+          <span class="hud-value"><span id="level-number">01</span> <span class="hud-caption">/ 03</span></span>
         </div>
         <div class="hud-card">
           <span class="hud-label">SCORE</span>
@@ -129,6 +134,11 @@
           </div>
           <div class="energy-meter temperature-meter" id="temperature-meter" role="meter" aria-label="Glass anode temperature" aria-valuemin="0" aria-valuemax="100" aria-valuenow="35">
             <span id="temperature-fill"></span>
+          </div>
+          <span class="temperature-target" id="temperature-target" hidden>TARGET 60-70°C</span>
+          <span class="temperature-status" id="temperature-status" aria-live="polite" hidden>TOO LOW</span>
+          <div class="temperature-progress" id="temperature-progress" role="progressbar" aria-label="Time maintained within target temperature" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" hidden>
+            <span id="temperature-progress-fill"></span>
           </div>
         </div>
         <div class="hud-card interference-card" id="interference-card">
@@ -167,7 +177,7 @@
       </div>
 
       <div class="arena-controls" aria-label="Controls">
-        <span class="control-instructions">ARROWS MOVE • A -30° / D +30° • TARGET 180°</span>
+        <span class="control-instructions" id="control-instructions">ARROWS MOVE • A -30° / D +30° • TARGET 180°</span>
         <span class="key-group" aria-hidden="true">
           <kbd>↑</kbd>
           <span><kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd></span>

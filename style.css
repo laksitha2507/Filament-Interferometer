@@ -775,6 +775,49 @@ h1 span {
   font-size: 9px;
 }
 
+.temperature-target,
+.temperature-status {
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.06em;
+}
+
+.temperature-target {
+  color: #a7a9bd;
+}
+
+.temperature-status {
+  color: #ffb05c;
+}
+
+.temperature-card.is-correct .temperature-status {
+  color: #69ed9b;
+  text-shadow: 0 0 8px rgba(105, 237, 155, 0.45);
+}
+
+.temperature-card.is-correct .temperature-meter > span,
+.temperature-progress > span {
+  background: linear-gradient(90deg, #42cf83, #9dffbe);
+  box-shadow: 0 0 8px rgba(105, 237, 155, 0.55);
+}
+
+.temperature-card.is-too-high .temperature-status {
+  color: #ff6249;
+}
+
+.temperature-progress {
+  height: 4px;
+  overflow: hidden;
+  background: rgba(165, 165, 208, 0.12);
+}
+
+.temperature-progress > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  transition: width 180ms linear;
+}
+
 .interference-heading,
 .phase-readout {
   display: flex;

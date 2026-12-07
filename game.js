@@ -5,6 +5,8 @@ const levelSelectBackButton = document.getElementById("level-select-back-button"
 const level1Button = document.getElementById("level-1-button");
 const level2Button = document.getElementById("level-2-button");
 const level2Status = document.getElementById("level-2-status");
+const level3Button = document.getElementById("level-3-button");
+const level3Status = document.getElementById("level-3-status");
 const arenaScreen = document.getElementById("arena-screen");
 const backButton = document.getElementById("back-button");
 const levelCompleteOverlay = document.getElementById("level-complete-overlay");
@@ -33,6 +35,12 @@ const temperatureCard = document.getElementById("temperature-card");
 const temperatureValue = document.getElementById("temperature-value");
 const temperatureMeter = document.getElementById("temperature-meter");
 const temperatureFill = document.getElementById("temperature-fill");
+const temperatureTarget = document.getElementById("temperature-target");
+const temperatureStatus = document.getElementById("temperature-status");
+const temperatureProgress = document.getElementById("temperature-progress");
+const temperatureProgressFill = document.getElementById("temperature-progress-fill");
+const nodeProgress = document.querySelector(".node-progress");
+const controlInstructions = document.getElementById("control-instructions");
 const interferenceCard = document.getElementById("interference-card");
 const interferenceValue = document.getElementById("interference-value");
 const phaseReadout = document.getElementById("phase-readout");
@@ -102,18 +110,25 @@ const NODE_SCORE = 50;
 const NODE_ACTIVATION_ENERGY_COST = 5;
 const NODE_ACTIVATION_RECHARGE = 3;
 const LOW_ENERGY_THRESHOLD = 20;
+const TEMPERATURE_TARGET_MIN = 60;
+const TEMPERATURE_TARGET_MAX = 70;
+const TEMPERATURE_HOLD_DURATION = 10;
 const ENERGY_STATION_RECHARGE = 25;
 const ENERGY_STATION_COOLDOWN = 8;
 const ENERGY_RECHARGE_MESSAGE_DURATION = 1.5;
 const LEVEL1_COMPLETION_KEY = "level1Completed";
 const LEGACY_LEVEL1_COMPLETION_KEY = "filament-interferometer-level1-complete";
+const LEVEL3_UNLOCK_KEY = "level3Unlocked";
 let score = 0;
 let energy = 100;
 let currentLevel = 1;
 let level2Unlocked =
   localStorage.getItem(LEVEL1_COMPLETION_KEY) === "true" ||
   localStorage.getItem(LEGACY_LEVEL1_COMPLETION_KEY) === "true";
+let level3Unlocked = localStorage.getItem(LEVEL3_UNLOCK_KEY) === "true";
 let levelCompleted = false;
+let controlledTemperature = 55;
+let temperatureInRangeTime = 0;
 let phaseDegrees = 0;
 let elapsedTime = 0;
 let lastWaveTime = -2.2;
@@ -163,6 +178,16 @@ level2Button.addEventListener("click", () => {
   startArena(2, false);
 });
 
+level3Button.addEventListener("click", () => {
+  if (!level3Unlocked) {
+    return;
+  }
+
+  levelSelectScreen.hidden = true;
+  arenaScreen.hidden = false;
+  startArena(3, false);
+});
+
 backButton.addEventListener("click", () => {
   stopArena();
   arenaScreen.hidden = true;
@@ -183,6 +208,13 @@ continueLevelButton.addEventListener("click", () => {
     levelSelectScreen.hidden = false;
     updateLevelSelection();
     level1Button.focus();
+  } else if (currentLevel === 3 && levelCompleted) {
+    stopArena();
+    levelCompleteOverlay.hidden = true;
+    arenaScreen.hidden = true;
+    levelSelectScreen.hidden = false;
+    updateLevelSelection();
+    level1Button.focus();
   }
 });
 
@@ -196,6 +228,14 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     if (!event.repeat) {
       adjustWavePhase(key === "d" ? PHASE_STEP_DEGREES : -PHASE_STEP_DEGREES);
+    }
+    return;
+  }
+
+  if (currentLevel === 3 && (key === "q" || key === "e")) {
+    event.preventDefault();
+    if (!event.repeat) {
+      adjustControlledTemperature(key === "e" ? 1 : -1);
     }
     return;
   }
@@ -233,6 +273,17 @@ function startArena(levelNumber, resetRun) {
     });
   }
 
+  if (levelNumber === 3) {
+    controlledTemperature = 55;
+    temperatureInRangeTime = 0;
+    anodes.forEach((anode) => {
+      anode.temperature = controlledTemperature;
+      anode.overheated = false;
+      anode.coolingTimer = 0;
+      anode.damageApplied = false;
+    });
+  }
+
   lastWaveTime = elapsedTime - 2.2;
   previousFrameTime = 0;
   player.x = 235;
@@ -240,10 +291,12 @@ function startArena(levelNumber, resetRun) {
   wavePairs.length = 0;
   interceptionEffects.length = 0;
   interferenceNodes.forEach((node, index) => {
-    const position = levelNodePositions[levelNumber][index];
-    node.x = position.x;
-    node.y = position.y;
-    node.radius = position.radius;
+    const position = levelNumber === 3 ? null : levelNodePositions[levelNumber][index];
+    if (position) {
+      node.x = position.x;
+      node.y = position.y;
+      node.radius = position.radius;
+    }
     node.readyUntil = 0;
     node.activatedAt = 0;
     node.activated = false;
@@ -261,15 +314,31 @@ function startArena(levelNumber, resetRun) {
   arenaScreen.setAttribute("aria-label", `Level ${levelNumber} game arena`);
   canvas.setAttribute(
     "aria-label",
-    `Level ${levelNumber} laboratory arena. Use arrow keys to move and A or D to adjust wave phase.`
+    levelNumber === 3
+      ? "Level 3 temperature control arena. Use Q and E to adjust temperature; keep it between 60 and 70 degrees Celsius."
+      : `Level ${levelNumber} laboratory arena. Use arrow keys to move and A or D to adjust wave phase.`
   );
   if (levelNumber === 1) {
     arenaTitle.textContent = "INTERFERENCE ARENA";
     arenaIntro.textContent = "Guide the wave route with the arrow keys. Set phase to 180°, then reach each glowing node within 6 seconds to activate it for +50 points.";
-  } else {
+    controlInstructions.textContent = "ARROWS MOVE • A -30° / D +30° • TARGET 180°";
+  } else if (levelNumber === 2) {
     arenaTitle.textContent = "MULTI-NODE CHALLENGE";
     arenaIntro.textContent = "Waves follow the splitter when they spawn. Use arrows to aim through each node, set phase to 180°, then reach the charged node within 6 seconds for +50 points.";
+    controlInstructions.textContent = "ARROWS MOVE • A -30° / D +30° • TARGET 180°";
+  } else {
+    arenaTitle.textContent = "TEMPERATURE CONTROL CHALLENGE";
+    arenaIntro.textContent = "Use Q/E to adjust the temperature. Keep it between 60-70°C for 10 seconds.";
+    controlInstructions.textContent = "ARROWS MOVE • A -30° / D +30° • Q COOL / E HEAT";
   }
+  nodeProgress.hidden = levelNumber === 3;
+  temperatureTarget.hidden = levelNumber !== 3;
+  temperatureStatus.hidden = levelNumber !== 3;
+  temperatureProgress.hidden = levelNumber !== 3;
+  temperatureMeter.setAttribute(
+    "aria-label",
+    levelNumber === 3 ? "Controlled chamber temperature" : "Glass anode temperature"
+  );
   interceptionMessage.textContent = "ALIGN AT MEETING POINT OR REACH CHARGED NODES";
   interceptionMessage.parentElement.classList.remove("wave-success", "anode-warning", "node-success");
   interferenceValue.textContent = "STANDBY";
@@ -286,6 +355,9 @@ function updateLevelSelection() {
   level2Button.disabled = !level2Unlocked;
   level2Button.classList.toggle("is-locked", !level2Unlocked);
   level2Status.textContent = level2Unlocked ? "UNLOCKED · PLAY" : "LOCKED · COMPLETE LEVEL 1";
+  level3Button.disabled = !level3Unlocked;
+  level3Button.classList.toggle("is-locked", !level3Unlocked);
+  level3Status.textContent = level3Unlocked ? "UNLOCKED · PLAY" : "LOCKED · COMPLETE LEVEL 2";
 }
 
 updateLevelSelection();
@@ -306,9 +378,16 @@ function completeCurrentLevel() {
     levelCompleteMessage.textContent = `All three nodes are online. Score: ${String(score).padStart(4, "0")}. Level 2 is unlocked.`;
     continueLevelButton.querySelector("span").textContent = "CONTINUE TO LEVEL 2";
     updateLevelSelection();
-  } else {
+  } else if (currentLevel === 2) {
+    localStorage.setItem(LEVEL3_UNLOCK_KEY, "true");
+    level3Unlocked = true;
     levelCompleteTitle.textContent = "LEVEL 2 COMPLETE";
-    levelCompleteMessage.textContent = `All three nodes are online. Final score: ${String(score).padStart(4, "0")}.`;
+    levelCompleteMessage.textContent = `All three nodes are online. Score: ${String(score).padStart(4, "0")}. Level 3 is unlocked.`;
+    continueLevelButton.querySelector("span").textContent = "RETURN TO LEVEL SELECT";
+    updateLevelSelection();
+  } else {
+    levelCompleteTitle.textContent = "TEMPERATURE CONTROL COMPLETE";
+    levelCompleteMessage.textContent = `Temperature held at 60-70°C. Final score: ${String(score).padStart(4, "0")}.`;
     continueLevelButton.querySelector("span").textContent = "RETURN TO LEVEL SELECT";
   }
 
@@ -333,6 +412,21 @@ function adjustWavePhase(change) {
   });
   updatePhaseHud();
   updateInterferenceHud();
+}
+
+function adjustControlledTemperature(change) {
+  controlledTemperature = Math.max(0, Math.min(100, controlledTemperature + change));
+  if (
+    controlledTemperature < TEMPERATURE_TARGET_MIN ||
+    controlledTemperature > TEMPERATURE_TARGET_MAX
+  ) {
+    temperatureInRangeTime = 0;
+  }
+  anodes.forEach((anode) => {
+    anode.temperature = controlledTemperature;
+    anode.overheated = controlledTemperature >= ANODE_OVERHEAT_TEMP;
+  });
+  updateTemperatureHud();
 }
 
 function isDestructivePhase() {
@@ -409,6 +503,35 @@ function movePlayer(deltaTime) {
 }
 
 function updateAnodes(deltaTime) {
+  if (currentLevel === 3) {
+    anodes.forEach((anode) => {
+      const wasOverheated = anode.overheated;
+      anode.temperature = controlledTemperature;
+      anode.overheated = controlledTemperature >= ANODE_OVERHEAT_TEMP;
+
+      if (wasOverheated && !anode.overheated) {
+        anode.coolingTimer = 1;
+      } else if (anode.coolingTimer > 0) {
+        anode.coolingTimer = Math.max(0, anode.coolingTimer - deltaTime);
+      }
+    });
+
+    if (
+      controlledTemperature >= TEMPERATURE_TARGET_MIN &&
+      controlledTemperature <= TEMPERATURE_TARGET_MAX
+    ) {
+      temperatureInRangeTime += deltaTime;
+    } else {
+      temperatureInRangeTime = 0;
+    }
+
+    updateTemperatureHud();
+    if (temperatureInRangeTime >= TEMPERATURE_HOLD_DURATION) {
+      completeCurrentLevel();
+    }
+    return;
+  }
+
   anodes.forEach((anode) => {
     const wasOverheated = anode.overheated;
     anode.temperature = 35 + ((Math.sin(elapsedTime * 0.4 + anode.phase) + 1) / 2) * 65;
@@ -444,6 +567,25 @@ function updateTemperatureHud() {
     temperatureCard.classList.add("is-warm");
   } else {
     temperatureCard.classList.remove("is-warm", "is-hot");
+  }
+
+  if (currentLevel === 3) {
+    const isInRange =
+      hottestTemperature >= TEMPERATURE_TARGET_MIN &&
+      hottestTemperature <= TEMPERATURE_TARGET_MAX;
+    temperatureCard.classList.toggle("is-correct", isInRange);
+    temperatureCard.classList.toggle("is-too-low", hottestTemperature < TEMPERATURE_TARGET_MIN);
+    temperatureCard.classList.toggle("is-too-high", hottestTemperature > TEMPERATURE_TARGET_MAX);
+    temperatureStatus.textContent = isInRange
+      ? `IN RANGE ${Math.floor(temperatureInRangeTime)}/${TEMPERATURE_HOLD_DURATION}s`
+      : hottestTemperature < TEMPERATURE_TARGET_MIN
+        ? "TOO LOW"
+        : "TOO HIGH";
+    temperatureProgress.setAttribute("aria-valuenow", temperatureInRangeTime.toFixed(1));
+    temperatureProgressFill.style.width =
+      `${Math.min(temperatureInRangeTime / TEMPERATURE_HOLD_DURATION, 1) * 100}%`;
+  } else {
+    temperatureCard.classList.remove("is-correct", "is-too-low", "is-too-high");
   }
 }
 
@@ -559,6 +701,10 @@ function updateNodesFromWaves(pair) {
 }
 
 function updateInterferenceNodes() {
+  if (currentLevel === 3) {
+    return;
+  }
+
   interferenceNodes.forEach((node) => {
     if (node.activated || elapsedTime >= node.readyUntil) {
       return;
@@ -961,6 +1107,10 @@ function drawLevelTwoNodePath() {
 }
 
 function drawInterferenceNodes() {
+  if (currentLevel === 3) {
+    return;
+  }
+
   interferenceNodes.forEach((node) => {
     const isReady = !node.activated && elapsedTime < node.readyUntil;
     const pulse = 0.5 + Math.sin(elapsedTime * 8 + node.id) * 0.5;
