@@ -9,6 +9,8 @@ const level3Button = document.getElementById("level-3-button");
 const level3Status = document.getElementById("level-3-status");
 const level4Button = document.getElementById("level-4-button");
 const level4Status = document.getElementById("level-4-status");
+const level5Button = document.getElementById("level-5-button");
+const level5Status = document.getElementById("level-5-status");
 const arenaScreen = document.getElementById("arena-screen");
 const backButton = document.getElementById("back-button");
 const levelCompleteOverlay = document.getElementById("level-complete-overlay");
@@ -43,10 +45,10 @@ const temperatureProgress = document.getElementById("temperature-progress");
 const temperatureProgressFill = document.getElementById("temperature-progress-fill");
 const nodeProgress = document.querySelector(".node-progress");
 const dualWaveProgress = document.getElementById("dual-wave-progress");
+const level4PulseStatus = document.getElementById("level-4-pulse-status");
 const cyanWaveIndicator = document.getElementById("cyan-wave-indicator");
 const purpleWaveIndicator = document.getElementById("purple-wave-indicator");
 const dualWaveTiming = document.getElementById("dual-wave-timing");
-const level4PulseStatus = document.getElementById("level-4-pulse-status");
 const controlInstructions = document.getElementById("control-instructions");
 const interferenceCard = document.getElementById("interference-card");
 const interferenceValue = document.getElementById("interference-value");
@@ -72,6 +74,11 @@ const levelNodePositions = {
     { x: 380, y: 260, radius: 17 }
   ],
   2: [
+    { x: 300, y: 210, radius: 22 },
+    { x: 355, y: 330, radius: 22 },
+    { x: 410, y: 235, radius: 22 }
+  ],
+  5: [
     { x: 300, y: 210, radius: 22 },
     { x: 355, y: 330, radius: 22 },
     { x: 410, y: 235, radius: 22 }
@@ -131,25 +138,26 @@ const LEVEL4_PULSE_INTERVAL = 8;
 const LEVEL4_PULSE_WARNING_DURATION = 1.5;
 const LEVEL4_PULSE_DURATION = 0.8;
 const LEVEL4_PULSE_RECOVERY_DURATION = 1.5;
+const LEVEL4_SYNC_GOAL = 3;
 const ENERGY_STATION_RECHARGE = 25;
 const ENERGY_STATION_COOLDOWN = 8;
 const ENERGY_RECHARGE_MESSAGE_DURATION = 1.5;
 const LEVEL1_COMPLETION_KEY = "level1Completed";
 const LEGACY_LEVEL1_COMPLETION_KEY = "filament-interferometer-level1-complete";
 const LEVEL2_COMPLETION_KEY = "level2Completed";
-const LEVEL3_UNLOCK_KEY = "level3Unlocked";
 const LEVEL4_UNLOCK_KEY = "level4Unlocked";
+const LEVEL4_COMPLETION_KEY = "level4Completed";
 let score = 0;
 let energy = 100;
 let currentLevel = 1;
 let level2Unlocked =
   localStorage.getItem(LEVEL1_COMPLETION_KEY) === "true" ||
   localStorage.getItem(LEGACY_LEVEL1_COMPLETION_KEY) === "true";
-let level3Unlocked =
-  localStorage.getItem(LEVEL2_COMPLETION_KEY) === "true" ||
-  localStorage.getItem(LEVEL3_UNLOCK_KEY) === "true";
+let level3Unlocked = localStorage.getItem(LEVEL2_COMPLETION_KEY) === "true";
 let level4Unlocked = localStorage.getItem(LEVEL4_UNLOCK_KEY) === "true";
+let level5Unlocked = localStorage.getItem(LEVEL4_COMPLETION_KEY) === "true";
 let levelCompleted = false;
+let level4SuccessfulSyncs = 0;
 let controlledTemperature = 55;
 let temperatureInRangeTime = 0;
 let temperatureSafetyAlertActive = false;
@@ -227,6 +235,16 @@ level4Button.addEventListener("click", () => {
   startArena(4, false);
 });
 
+level5Button.addEventListener("click", () => {
+  if (!level5Unlocked) {
+    return;
+  }
+
+  levelSelectScreen.hidden = true;
+  arenaScreen.hidden = false;
+  startArena(5, false);
+});
+
 backButton.addEventListener("click", () => {
   stopArena();
   arenaScreen.hidden = true;
@@ -248,6 +266,13 @@ continueLevelButton.addEventListener("click", () => {
     updateLevelSelection();
     level1Button.focus();
   } else if (currentLevel === 3 && levelCompleted) {
+    stopArena();
+    levelCompleteOverlay.hidden = true;
+    arenaScreen.hidden = true;
+    levelSelectScreen.hidden = false;
+    updateLevelSelection();
+    level1Button.focus();
+  } else if ((currentLevel === 4 || currentLevel === 5) && levelCompleted) {
     stopArena();
     levelCompleteOverlay.hidden = true;
     arenaScreen.hidden = true;
@@ -317,7 +342,10 @@ function startArena(levelNumber, resetRun) {
   coolingMessageUntil = 0;
   dualWaveRetryMessageUntil = 0;
   dualWaveDetectedMessageUntil = 0;
-  level4PulseCycleTime = levelNumber === 4
+  if (levelNumber === 4) {
+    level4SuccessfulSyncs = 0;
+  }
+  level4PulseCycleTime = levelNumber === 4 || levelNumber === 5
     ? LEVEL4_PULSE_DURATION + LEVEL4_PULSE_RECOVERY_DURATION
     : 0;
 
@@ -339,7 +367,9 @@ function startArena(levelNumber, resetRun) {
   wavePairs.length = 0;
   interceptionEffects.length = 0;
   interferenceNodes.forEach((node, index) => {
-    const position = levelNumber >= 3 ? null : levelNodePositions[levelNumber][index];
+    const position = levelNumber === 3 || levelNumber === 4
+      ? null
+      : levelNodePositions[levelNumber][index];
     if (position) {
       node.x = position.x;
       node.y = position.y;
@@ -366,7 +396,9 @@ function startArena(levelNumber, resetRun) {
       ? "Level 3 temperature control arena. Use Q and E to adjust temperature; keep it between 60 and 70 degrees Celsius."
       : levelNumber === 4
         ? "Level 4 dual-wave arena. Guide the cyan and purple waves to the target node with the arrow keys."
-      : `Level ${levelNumber} laboratory arena. Use arrow keys to move and A or D to adjust wave phase.`
+      : levelNumber === 5
+        ? "Level 5 final laboratory challenge. Activate all three nodes, manage energy, and wait through pulse locks."
+        : `Level ${levelNumber} laboratory arena. Use arrow keys to move and A or D to adjust wave phase.`
   );
   if (levelNumber === 1) {
     arenaTitle.textContent = "INTERFERENCE ARENA";
@@ -381,14 +413,19 @@ function startArena(levelNumber, resetRun) {
       arenaTitle.textContent = "TEMPERATURE CONTROL CHALLENGE";
       arenaIntro.textContent = "Use Q/E to adjust the temperature. Keep it between 60-70°C for 10 seconds; step onto the cooling station to cool it.";
       controlInstructions.textContent = "ARROWS MOVE • A -30° / D +30° • Q COOL / E HEAT";
-    } else {
+    } else if (levelNumber === 4) {
       arenaTitle.textContent = "DUAL WAVE CHALLENGE";
-      arenaIntro.textContent = "Set phase to 180°. Aim the meeting point at the target and synchronize both wave arrivals.";
+      arenaIntro.textContent = `Set phase to 180°, then synchronize both waves at the target three times to unlock Level 5 (${level4SuccessfulSyncs}/${LEVEL4_SYNC_GOAL}).`;
       controlInstructions.textContent = "ARROWS AIM • A -30° / D +30° • TARGET 180°";
+    } else {
+      arenaTitle.textContent = "FINAL LABORATORY CHALLENGE";
+      arenaIntro.textContent = "Activate all three target nodes while keeping energy above zero. Node activation pauses during pulse and recovery.";
+      controlInstructions.textContent = "ARROWS MOVE • A -30° / D +30° • TARGET 180°";
     }
   }
-  nodeProgress.hidden = levelNumber >= 3;
+  nodeProgress.hidden = levelNumber === 3;
   dualWaveProgress.hidden = levelNumber !== 4;
+  level4PulseStatus.hidden = levelNumber !== 4 && levelNumber !== 5;
   cyanWaveIndicator.textContent = "CYAN WAVE · WAITING";
   purpleWaveIndicator.textContent = "PURPLE WAVE · WAITING";
   dualWaveTiming.textContent = "TIMING · ALIGN BOTH WAVES";
@@ -429,12 +466,18 @@ function updateLevelSelection() {
   level4Button.disabled = !level4Unlocked;
   level4Button.classList.toggle("is-locked", !level4Unlocked);
   level4Status.textContent = level4Unlocked ? "UNLOCKED · PLAY" : "LOCKED · COMPLETE LEVEL 3";
+  level5Button.disabled = !level5Unlocked;
+  level5Button.classList.toggle("is-locked", !level5Unlocked);
+  level5Status.textContent = level5Unlocked ? "UNLOCKED · PLAY" : "LOCKED · COMPLETE LEVEL 4";
 }
 
 updateLevelSelection();
 
 function completeCurrentLevel() {
   if (levelCompleted) {
+    return;
+  }
+  if (currentLevel === 4 && level4SuccessfulSyncs < LEVEL4_SYNC_GOAL) {
     return;
   }
 
@@ -451,7 +494,6 @@ function completeCurrentLevel() {
     updateLevelSelection();
   } else if (currentLevel === 2) {
     localStorage.setItem(LEVEL2_COMPLETION_KEY, "true");
-    localStorage.setItem(LEVEL3_UNLOCK_KEY, "true");
     level3Unlocked = true;
     updateLevelSelection();
     levelCompleteTitle.textContent = "LEVEL 2 COMPLETE";
@@ -464,6 +506,17 @@ function completeCurrentLevel() {
     levelCompleteMessage.textContent = `Temperature held at 60-70°C. Level 4 is unlocked. Score: ${String(score).padStart(4, "0")}.`;
     continueLevelButton.querySelector("span").textContent = "RETURN TO LEVEL SELECT";
     updateLevelSelection();
+  } else if (currentLevel === 4) {
+    localStorage.setItem(LEVEL4_COMPLETION_KEY, "true");
+    level5Unlocked = true;
+    levelCompleteTitle.textContent = "LEVEL 4 COMPLETE";
+    levelCompleteMessage.textContent = `Three synchronized wave pairs completed. Level 5 is unlocked. Score: ${String(score).padStart(4, "0")}.`;
+    continueLevelButton.querySelector("span").textContent = "RETURN TO LEVEL SELECT";
+    updateLevelSelection();
+  } else if (currentLevel === 5) {
+    levelCompleteTitle.textContent = "FINAL LABORATORY COMPLETE";
+    levelCompleteMessage.textContent = `All three target nodes activated with energy remaining. Score: ${String(score).padStart(4, "0")}.`;
+    continueLevelButton.querySelector("span").textContent = "RETURN TO LEVEL SELECT";
   }
 
   continueLevelButton.focus();
@@ -548,7 +601,7 @@ function animate(timestamp) {
     : Math.min((timestamp - previousFrameTime) / 1000, 0.05);
   previousFrameTime = timestamp;
   elapsedTime += deltaTime;
-  if (currentLevel === 4) {
+  if (currentLevel === 4 || currentLevel === 5) {
     level4PulseCycleTime =
       (level4PulseCycleTime + deltaTime) % LEVEL4_PULSE_INTERVAL;
   }
@@ -835,8 +888,8 @@ function updateNodesFromWaves(pair) {
     if (
       !isDestructivePhase() ||
       pair.dualWaveResolved ||
-      isLevel4PulseActive() ||
-      isLevel4PulseRecovering()
+      isPulseActive() ||
+      isPulseRecovering()
     ) {
       return;
     }
@@ -894,7 +947,19 @@ function updateNodesFromWaves(pair) {
 }
 
 function updateInterferenceNodes() {
-  if (currentLevel >= 3) {
+  if (currentLevel === 3 || currentLevel === 4) {
+    return;
+  }
+  if (currentLevel === 5 && (isPulseActive() || isPulseRecovering())) {
+    return;
+  }
+
+  if (
+    currentLevel === 5 &&
+    interferenceNodes.every((node) => node.activated) &&
+    energy > 0
+  ) {
+    completeCurrentLevel();
     return;
   }
 
@@ -918,25 +983,36 @@ function activateInterferenceNode(node) {
   node.activated = true;
   node.activatedAt = elapsedTime;
   score += NODE_SCORE;
-  if (currentLevel === 2) {
+  if (currentLevel === 2 || currentLevel === 5) {
     energy = Math.max(0, energy - NODE_ACTIVATION_ENERGY_COST);
     energy = Math.min(100, energy + NODE_ACTIVATION_RECHARGE);
   }
   nodeMessageUntil = elapsedTime + 1.2;
   updateHud();
   updateNodeProgressHud();
-  if (interferenceNodes.every((interferenceNode) => interferenceNode.activated)) {
+  if (
+    interferenceNodes.every((interferenceNode) => interferenceNode.activated) &&
+    (currentLevel !== 5 || energy > 0)
+  ) {
     completeCurrentLevel();
   }
 }
 
 function updateNodeProgressHud() {
   const activatedCount = interferenceNodes.filter((node) => node.activated).length;
-  nodeProgressValue.textContent = activatedCount === interferenceNodes.length
-    ? `NODES ${activatedCount}/${interferenceNodes.length} · COMPLETE`
-    : `NODES ${activatedCount}/${interferenceNodes.length}`;
-  nodeProgressMeter.setAttribute("aria-valuenow", String(activatedCount));
-  nodeProgressFill.style.width = `${(activatedCount / interferenceNodes.length) * 100}%`;
+  const isSyncProgress = currentLevel === 4;
+  const progressCount = isSyncProgress ? level4SuccessfulSyncs : activatedCount;
+  const progressTotal = isSyncProgress ? LEVEL4_SYNC_GOAL : interferenceNodes.length;
+  const progressLabel = isSyncProgress ? "SYNCS" : "NODES";
+  nodeProgressValue.textContent = progressCount === progressTotal
+    ? `${progressLabel} ${progressCount}/${progressTotal} · COMPLETE`
+    : `${progressLabel} ${progressCount}/${progressTotal}`;
+  nodeProgressMeter.setAttribute("aria-label", isSyncProgress
+    ? "Successful dual-wave sync progress"
+    : "Activated interference nodes");
+  nodeProgressMeter.setAttribute("aria-valuemax", String(progressTotal));
+  nodeProgressMeter.setAttribute("aria-valuenow", String(progressCount));
+  nodeProgressFill.style.width = `${(progressCount / progressTotal) * 100}%`;
 }
 
 function awardDestructiveInterference(pair) {
@@ -951,12 +1027,19 @@ function awardDestructiveInterference(pair) {
   pair.scored = true;
   score += 100;
   energy = Math.min(100, energy + 8);
+  if (currentLevel === 4) {
+    level4SuccessfulSyncs += 1;
+    updateNodeProgressHud();
+  }
   interceptionEffects.push(createInterferenceEffect(pair.meetingX, pair.meetingY));
   messageUntil = elapsedTime + 1.5;
   screenFeedbackUntil = Math.max(screenFeedbackUntil, elapsedTime + 0.45);
   interferenceOutcome = "DESTRUCTIVE";
   interferenceOutcomeUntil = elapsedTime + 1.5;
   updateHud();
+  if (currentLevel === 4 && level4SuccessfulSyncs >= LEVEL4_SYNC_GOAL) {
+    completeCurrentLevel();
+  }
 }
 
 function spawnInterferencePair() {
@@ -1147,6 +1230,7 @@ function updateInterferenceHud() {
   interferenceCard.classList.toggle("is-success", status === "DESTRUCTIVE");
   interferenceCard.classList.toggle("is-missed", status === "MISSED");
   updateDualWaveIndicators();
+  updatePulseStatus();
 }
 
 function updateDualWaveIndicators() {
@@ -1208,21 +1292,37 @@ function updateDualWaveIndicators() {
     "is-retry",
     Boolean(pair && pair.dualWaveOutcome === "retry")
   );
+}
+
+function updatePulseStatus() {
+  if (currentLevel !== 4 && currentLevel !== 5) {
+    return;
+  }
+
   const pulseWarning =
     level4PulseCycleTime >= LEVEL4_PULSE_INTERVAL - LEVEL4_PULSE_WARNING_DURATION;
-  const pulseActive = isLevel4PulseActive();
-  const pulseRecovering = isLevel4PulseRecovering();
-  level4PulseStatus.textContent = pulseActive
-    ? "PULSE ACTIVE · NODE LOCKED"
-    : pulseRecovering
-      ? `PULSE ENDED · NODE LOCKED ${(
+  const pulseActive = isPulseActive();
+  const pulseRecovering = isPulseRecovering();
+  let statusText;
+  if (pulseActive) {
+    statusText = "PULSE ACTIVE · NODE LOCKED";
+  } else if (pulseRecovering) {
+    const recoveryRemaining = Math.ceil(
         LEVEL4_PULSE_DURATION + LEVEL4_PULSE_RECOVERY_DURATION - level4PulseCycleTime
-      ).toFixed(1)}s`
-    : pulseWarning
-      ? `PULSE WARNING · ${Math.ceil(LEVEL4_PULSE_INTERVAL - level4PulseCycleTime)}s`
-      : `READY · NEXT PULSE IN ${Math.ceil(
+    );
+    statusText = `PULSE ENDED · NODE LOCKED ${recoveryRemaining}s`;
+  } else if (pulseWarning) {
+    statusText = `PULSE WARNING · ${Math.ceil(
         LEVEL4_PULSE_INTERVAL - level4PulseCycleTime
-      )}s`;
+    )}s`;
+  } else {
+    statusText = `READY · NEXT PULSE IN ${Math.ceil(
+        LEVEL4_PULSE_INTERVAL - level4PulseCycleTime
+    )}s`;
+  }
+  if (level4PulseStatus.textContent !== statusText) {
+    level4PulseStatus.textContent = statusText;
+  }
   level4PulseStatus.classList.toggle("is-warning", pulseWarning);
   level4PulseStatus.classList.toggle("is-active", pulseActive);
   level4PulseStatus.classList.toggle("is-recovery", pulseRecovering);
@@ -1232,12 +1332,13 @@ function updateDualWaveIndicators() {
   );
 }
 
-function isLevel4PulseActive() {
-  return currentLevel === 4 && level4PulseCycleTime < LEVEL4_PULSE_DURATION;
+function isPulseActive() {
+  return (currentLevel === 4 || currentLevel === 5) &&
+    level4PulseCycleTime < LEVEL4_PULSE_DURATION;
 }
 
-function isLevel4PulseRecovering() {
-  return currentLevel === 4 &&
+function isPulseRecovering() {
+  return (currentLevel === 4 || currentLevel === 5) &&
     level4PulseCycleTime >= LEVEL4_PULSE_DURATION &&
     level4PulseCycleTime <
       LEVEL4_PULSE_DURATION + LEVEL4_PULSE_RECOVERY_DURATION;
@@ -1248,7 +1349,7 @@ function updateHud() {
   energyValue.textContent = `${Math.round(energy)}%`;
   energyMeter.setAttribute("aria-valuenow", String(Math.round(energy)));
   energyFill.style.width = `${energy}%`;
-  energyUsageIndicator.hidden = currentLevel !== 2;
+  energyUsageIndicator.hidden = currentLevel !== 2 && currentLevel !== 5;
   energyUsageIndicator.textContent =
     `NODE COST -${NODE_ACTIVATION_ENERGY_COST}% / RECHARGE +${NODE_ACTIVATION_RECHARGE}%`;
   energyWarning.hidden = energy > LOW_ENERGY_THRESHOLD;
@@ -1364,16 +1465,16 @@ function drawDualWaveTarget() {
   const isDetected = Boolean(pair && pair.dualWaveDetected);
   const isPulseWarning =
     level4PulseCycleTime >= LEVEL4_PULSE_INTERVAL - LEVEL4_PULSE_WARNING_DURATION;
-  const isPulseActive = isLevel4PulseActive();
-  const isPulseRecovering = isLevel4PulseRecovering();
+  const pulseActive = isPulseActive();
+  const pulseRecovering = isPulseRecovering();
   const pulse = 0.5 + Math.sin(elapsedTime * 5) * 0.5;
   const color = isAligned
     ? "#69ed9b"
-    : isOutOfSync || isPulseActive
+    : isOutOfSync || pulseActive
       ? "#ff6249"
       : isPulseWarning
         ? "#ffb54f"
-        : isPulseRecovering || isDetected
+        : pulseRecovering || isDetected
           ? "#66f4f1"
           : "#ad7aff";
 
@@ -1389,11 +1490,11 @@ function drawDualWaveTarget() {
   context.setLineDash([5, 4]);
   context.strokeStyle = isAligned
     ? "rgba(105, 237, 155, 0.9)"
-    : isOutOfSync || isPulseActive
+    : isOutOfSync || pulseActive
       ? "rgba(255, 98, 73, 0.9)"
       : isPulseWarning
         ? "rgba(255, 181, 79, 0.9)"
-        : isPulseRecovering || isDetected
+        : pulseRecovering || isDetected
           ? "rgba(102, 244, 241, 0.9)"
           : "rgba(173, 122, 255, 0.75)";
   context.lineWidth = 2;
@@ -1478,7 +1579,7 @@ function drawWavePairs() {
 }
 
 function drawLevelTwoNodePath() {
-  if (currentLevel !== 2) {
+  if (currentLevel !== 2 && currentLevel !== 5) {
     return;
   }
 
@@ -1531,7 +1632,7 @@ function drawLevelTwoNodePath() {
 }
 
 function drawInterferenceNodes() {
-  if (currentLevel >= 3) {
+  if (currentLevel === 3 || currentLevel === 4) {
     return;
   }
 
