@@ -745,6 +745,7 @@ function drawArena() {
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   drawGrid();
+  drawLevelTwoNodePath();
   drawWavePairs();
   drawInterferenceNodes();
   drawAnodes();
@@ -813,6 +814,59 @@ function drawWavePairs() {
 
     context.restore();
   });
+}
+
+function drawLevelTwoNodePath() {
+  if (currentLevel !== 2) {
+    return;
+  }
+
+  const route = [filament, ...interferenceNodes];
+  const nextNodeIndex = interferenceNodes.findIndex((node) => !node.activated);
+  const allNodesActive = nextNodeIndex === -1;
+  const lastActivationTime = Math.max(...interferenceNodes.map((node) => node.activatedAt));
+  const completionEffectAge = elapsedTime - lastActivationTime;
+
+  context.save();
+  context.beginPath();
+  context.moveTo(route[0].x, route[0].y);
+  route.slice(1).forEach((point) => context.lineTo(point.x, point.y));
+  context.lineCap = "round";
+  context.setLineDash([6, 7]);
+  context.strokeStyle = "rgba(173, 122, 255, 0.32)";
+  context.lineWidth = 2;
+  context.shadowBlur = 8;
+  context.shadowColor = "#ad7aff";
+  context.stroke();
+  context.setLineDash([]);
+
+  if (allNodesActive) {
+    if (completionEffectAge < 0.9) {
+      const opacity = 1 - completionEffectAge / 0.9;
+      context.beginPath();
+      context.moveTo(route[0].x, route[0].y);
+      route.slice(1).forEach((point) => context.lineTo(point.x, point.y));
+      context.strokeStyle = `rgba(102, 244, 241, ${opacity})`;
+      context.lineWidth = 3;
+      context.shadowBlur = 22;
+      context.shadowColor = "#66f4f1";
+      context.stroke();
+    }
+  } else {
+    const start = route[nextNodeIndex];
+    const target = route[nextNodeIndex + 1];
+    const pulse = 0.75 + Math.sin(elapsedTime * 7) * 0.25;
+    context.beginPath();
+    context.moveTo(start.x, start.y);
+    context.lineTo(target.x, target.y);
+    context.strokeStyle = `rgba(102, 244, 241, ${pulse})`;
+    context.lineWidth = 3;
+    context.shadowBlur = 18;
+    context.shadowColor = "#66f4f1";
+    context.stroke();
+  }
+
+  context.restore();
 }
 
 function drawInterferenceNodes() {
