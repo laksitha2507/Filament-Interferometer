@@ -3,6 +3,7 @@ const welcomePanel = document.getElementById("welcome-panel");
 const levelSelectScreen = document.getElementById("level-select-screen");
 const levelSelectBackButton = document.getElementById("level-select-back-button");
 const level1Button = document.getElementById("level-1-button");
+const level1Status = document.getElementById("level-1-status");
 const level2Button = document.getElementById("level-2-button");
 const level2Status = document.getElementById("level-2-status");
 const level3Button = document.getElementById("level-3-button");
@@ -145,17 +146,20 @@ const ENERGY_RECHARGE_MESSAGE_DURATION = 1.5;
 const LEVEL1_COMPLETION_KEY = "level1Completed";
 const LEGACY_LEVEL1_COMPLETION_KEY = "filament-interferometer-level1-complete";
 const LEVEL2_COMPLETION_KEY = "level2Completed";
+const LEVEL1_UNLOCK_KEY = "level1Unlocked";
+const LEVEL2_UNLOCK_KEY = "level2Unlocked";
+const LEVEL3_UNLOCK_KEY = "level3Unlocked";
 const LEVEL4_UNLOCK_KEY = "level4Unlocked";
 const LEVEL4_COMPLETION_KEY = "level4Completed";
+const LEVEL5_UNLOCK_KEY = "level5Unlocked";
 let score = 0;
 let energy = 100;
 let currentLevel = 1;
-let level2Unlocked =
-  localStorage.getItem(LEVEL1_COMPLETION_KEY) === "true" ||
-  localStorage.getItem(LEGACY_LEVEL1_COMPLETION_KEY) === "true";
-let level3Unlocked = localStorage.getItem(LEVEL2_COMPLETION_KEY) === "true";
-let level4Unlocked = localStorage.getItem(LEVEL4_UNLOCK_KEY) === "true";
-let level5Unlocked = localStorage.getItem(LEVEL4_COMPLETION_KEY) === "true";
+let level1Unlocked = true;
+let level2Unlocked = true;
+let level3Unlocked = true;
+let level4Unlocked = true;
+let level5Unlocked = true;
 let levelCompleted = false;
 let level4SuccessfulSyncs = 0;
 let controlledTemperature = 55;
@@ -186,7 +190,6 @@ startButton.addEventListener("click", () => {
   document.querySelector(".footer").hidden = true;
   levelSelectScreen.hidden = false;
   localStorage.setItem(LEVEL1_COMPLETION_KEY, "true");
-  level2Unlocked = true;
   updateLevelSelection();
   level1Button.focus();
 });
@@ -206,43 +209,27 @@ level1Button.addEventListener("click", () => {
 });
 
 level2Button.addEventListener("click", () => {
-  if (!level2Unlocked) {
-    return;
-  }
-
   levelSelectScreen.hidden = true;
   arenaScreen.hidden = false;
-  startArena(2, false);
+  startArena(2, true);
 });
 
 level3Button.addEventListener("click", () => {
-  if (!level3Unlocked) {
-    return;
-  }
-
   levelSelectScreen.hidden = true;
   arenaScreen.hidden = false;
-  startArena(3, false);
+  startArena(3, true);
 });
 
 level4Button.addEventListener("click", () => {
-  if (!level4Unlocked) {
-    return;
-  }
-
   levelSelectScreen.hidden = true;
   arenaScreen.hidden = false;
-  startArena(4, false);
+  startArena(4, true);
 });
 
 level5Button.addEventListener("click", () => {
-  if (!level5Unlocked) {
-    return;
-  }
-
   levelSelectScreen.hidden = true;
   arenaScreen.hidden = false;
-  startArena(5, false);
+  startArena(5, true);
 });
 
 backButton.addEventListener("click", () => {
@@ -257,7 +244,7 @@ continueLevelButton.addEventListener("click", () => {
   if (currentLevel === 1 && level2Unlocked) {
     stopArena();
     levelCompleteOverlay.hidden = true;
-    startArena(2, false);
+    startArena(2, true);
   } else if (currentLevel === 2 && levelCompleted) {
     stopArena();
     levelCompleteOverlay.hidden = true;
@@ -457,18 +444,37 @@ function startArena(levelNumber, resetRun) {
 }
 
 function updateLevelSelection() {
-  level2Button.disabled = !level2Unlocked;
-  level2Button.classList.toggle("is-locked", !level2Unlocked);
-  level2Status.textContent = level2Unlocked ? "UNLOCKED · PLAY" : "LOCKED · COMPLETE LEVEL 1";
-  level3Button.disabled = !level3Unlocked;
-  level3Button.classList.toggle("is-locked", !level3Unlocked);
-  level3Status.textContent = level3Unlocked ? "UNLOCKED · PLAY" : "LOCKED · COMPLETE LEVEL 2";
-  level4Button.disabled = !level4Unlocked;
-  level4Button.classList.toggle("is-locked", !level4Unlocked);
-  level4Status.textContent = level4Unlocked ? "UNLOCKED · PLAY" : "LOCKED · COMPLETE LEVEL 3";
-  level5Button.disabled = !level5Unlocked;
-  level5Button.classList.toggle("is-locked", !level5Unlocked);
-  level5Status.textContent = level5Unlocked ? "UNLOCKED · PLAY" : "LOCKED · COMPLETE LEVEL 4";
+  level1Unlocked = true;
+  level2Unlocked = true;
+  level3Unlocked = true;
+  level4Unlocked = true;
+  level5Unlocked = true;
+
+  localStorage.setItem(LEVEL1_UNLOCK_KEY, "true");
+  localStorage.setItem(LEVEL2_UNLOCK_KEY, "true");
+  localStorage.setItem(LEVEL3_UNLOCK_KEY, "true");
+  localStorage.setItem(LEVEL4_UNLOCK_KEY, "true");
+  localStorage.setItem(LEVEL5_UNLOCK_KEY, "true");
+
+  level1Button.disabled = false;
+  level1Button.classList.remove("is-locked");
+  level1Status.textContent = "UNLOCKED · PLAY";
+
+  level2Button.disabled = false;
+  level2Button.classList.remove("is-locked");
+  level2Status.textContent = "UNLOCKED · PLAY";
+
+  level3Button.disabled = false;
+  level3Button.classList.remove("is-locked");
+  level3Status.textContent = "UNLOCKED · PLAY";
+
+  level4Button.disabled = false;
+  level4Button.classList.remove("is-locked");
+  level4Status.textContent = "UNLOCKED · PLAY";
+
+  level5Button.disabled = false;
+  level5Button.classList.remove("is-locked");
+  level5Status.textContent = "UNLOCKED · PLAY";
 }
 
 updateLevelSelection();
