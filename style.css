@@ -629,6 +629,12 @@ h1 span {
   line-height: 1.7;
 }
 
+.level-complete-card .victory-back-button {
+  width: 100%;
+  justify-content: center;
+  margin-top: 10px;
+}
+
 .arena-heading {
   display: flex;
   align-items: flex-start;

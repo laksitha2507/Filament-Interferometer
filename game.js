@@ -15,9 +15,11 @@ const level5Status = document.getElementById("level-5-status");
 const arenaScreen = document.getElementById("arena-screen");
 const backButton = document.getElementById("back-button");
 const levelCompleteOverlay = document.getElementById("level-complete-overlay");
+const levelCompleteEyebrow = document.getElementById("level-complete-eyebrow");
 const levelCompleteTitle = document.getElementById("level-complete-title");
 const levelCompleteMessage = document.getElementById("level-complete-message");
 const continueLevelButton = document.getElementById("continue-level-button");
+const victoryBackButton = document.getElementById("victory-back-button");
 const levelNumberValue = document.getElementById("level-number");
 const experimentNumber = document.getElementById("experiment-number");
 const arenaTitle = document.getElementById("arena-title");
@@ -259,14 +261,31 @@ continueLevelButton.addEventListener("click", () => {
     levelSelectScreen.hidden = false;
     updateLevelSelection();
     level1Button.focus();
-  } else if ((currentLevel === 4 || currentLevel === 5) && levelCompleted) {
+  } else if (currentLevel === 4 && levelCompleted) {
     stopArena();
     levelCompleteOverlay.hidden = true;
     arenaScreen.hidden = true;
     levelSelectScreen.hidden = false;
     updateLevelSelection();
     level1Button.focus();
+  } else if (currentLevel === 5 && levelCompleted) {
+    stopArena();
+    levelCompleteOverlay.hidden = true;
+    startArena(5, true);
   }
+});
+
+victoryBackButton.addEventListener("click", () => {
+  if (currentLevel !== 5 || !levelCompleted) {
+    return;
+  }
+
+  stopArena();
+  levelCompleteOverlay.hidden = true;
+  arenaScreen.hidden = true;
+  levelSelectScreen.hidden = false;
+  updateLevelSelection();
+  level1Button.focus();
 });
 
 window.addEventListener("keydown", (event) => {
@@ -490,6 +509,9 @@ function completeCurrentLevel() {
   levelCompleted = true;
   keysPressed.clear();
   levelCompleteOverlay.hidden = false;
+  victoryBackButton.hidden = true;
+  levelCompleteEyebrow.innerHTML =
+    '<span class="eyebrow-line" aria-hidden="true"></span> EXPERIMENT COMPLETE';
 
   if (currentLevel === 1) {
     localStorage.setItem(LEVEL1_COMPLETION_KEY, "true");
@@ -520,9 +542,13 @@ function completeCurrentLevel() {
     continueLevelButton.querySelector("span").textContent = "RETURN TO LEVEL SELECT";
     updateLevelSelection();
   } else if (currentLevel === 5) {
-    levelCompleteTitle.textContent = "FINAL LABORATORY COMPLETE";
-    levelCompleteMessage.textContent = `All three target nodes activated with energy remaining. Score: ${String(score).padStart(4, "0")}.`;
-    continueLevelButton.querySelector("span").textContent = "RETURN TO LEVEL SELECT";
+    levelCompleteEyebrow.innerHTML =
+      '<span class="eyebrow-line" aria-hidden="true"></span> FINAL EXPERIMENT COMPLETE';
+    levelCompleteTitle.textContent = "LABORATORY MASTERED!";
+    levelCompleteMessage.innerHTML =
+      `FINAL SCORE: ${String(score).padStart(4, "0")}<br>COMPLETED LEVELS: 5 / 5`;
+    continueLevelButton.querySelector("span").textContent = "PLAY AGAIN";
+    victoryBackButton.hidden = false;
   }
 
   continueLevelButton.focus();

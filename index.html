@@ -205,12 +205,15 @@
 
       <div class="level-complete-overlay" id="level-complete-overlay" hidden>
         <section class="level-complete-card" role="dialog" aria-modal="true" aria-labelledby="level-complete-title">
-          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> EXPERIMENT COMPLETE</p>
+          <p class="eyebrow" id="level-complete-eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> EXPERIMENT COMPLETE</p>
           <h2 id="level-complete-title">LEVEL 1 COMPLETE</h2>
           <p class="level-complete-message" id="level-complete-message">All interference nodes are online. Level 2 is now unlocked.</p>
           <button class="start-button" id="continue-level-button" type="button">
             <span>CONTINUE TO LEVEL 2</span>
             <span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button class="back-button victory-back-button" id="victory-back-button" type="button" hidden>
+            BACK TO LEVEL SELECTION
           </button>
         </section>
       </div>
